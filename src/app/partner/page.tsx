@@ -81,7 +81,9 @@ export default function PartnerLandingPage() {
       </div>
 
       <section className="shell max-w-page flex flex-wrap items-center gap-14 pt-8 pb-section">
-        <div className="min-w-[340px] flex-1">
+        {/* The min-widths drive the wrap onto two rows; capping them at 100%
+            keeps a 320px phone (272px inside the gutter) from overflowing. */}
+        <div className="min-w-[min(340px,100%)] flex-1">
           <p className="text-primary mb-5 inline-flex items-center gap-2 rounded-full bg-[rgba(201,163,255,0.15)] px-4 py-2 text-[13px] font-extrabold">
             For restaurant owners
           </p>
@@ -103,7 +105,7 @@ export default function PartnerLandingPage() {
           </div>
         </div>
 
-        <div className="relative h-95 min-w-80 flex-1 overflow-hidden rounded-[28px] lg:max-w-130">
+        <div className="relative h-95 min-w-[min(20rem,100%)] flex-1 overflow-hidden rounded-[28px] lg:max-w-130">
           <Image
             src={HERO_IMAGE}
             alt="A restaurant owner plating food in their kitchen"

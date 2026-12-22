@@ -6,10 +6,20 @@ interface LogoProps {
   size?: "sm" | "md";
   /** Hide the wordmark, keeping only the mark (used by the compact nav). */
   markOnly?: boolean;
+  /**
+   * Show only the mark below the `sm` breakpoint. On a phone the wordmark
+   * costs ~105px the header controls need; the link's label still names it.
+   */
+  compact?: boolean;
   className?: string;
 }
 
-export function Logo({ size = "md", markOnly = false, className }: LogoProps) {
+export function Logo({
+  size = "md",
+  markOnly = false,
+  compact = false,
+  className,
+}: LogoProps) {
   const box = size === "sm" ? "size-8 rounded-[9px]" : "size-9 rounded-[10px]";
   const word = size === "sm" ? "text-[19px]" : "text-[22px]";
 
@@ -28,7 +38,15 @@ export function Logo({ size = "md", markOnly = false, className }: LogoProps) {
         <GrubMark size={size === "sm" ? 17 : 20} />
       </span>
       {!markOnly && (
-        <span className={cn("font-display text-fg", word)}>Grub Box</span>
+        <span
+          className={cn(
+            "font-display text-fg",
+            word,
+            compact && "hidden sm:inline",
+          )}
+        >
+          Grub Box
+        </span>
       )}
     </Link>
   );

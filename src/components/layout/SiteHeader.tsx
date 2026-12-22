@@ -56,12 +56,44 @@ export function SiteHeader({
   const { session, hydrated: authHydrated, openAuth } = useAuth();
   const { unreadCount } = useNotifications();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  // Phones get a search icon instead of an inline box: squeezed between the
+  // logo and four icon buttons the box shrank to a 40px circle and still
+  // pushed the header past the screen edge. The icon opens a full-width row.
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     const trimmed = query.trim();
+    setMobileSearchOpen(false);
     router.push(
       trimmed ? `/browse?q=${encodeURIComponent(trimmed)}` : "/browse",
+    );
+  }
+
+  function searchForm(className: string, autoFocus = false) {
+    return (
+      <form
+        onSubmit={onSubmit}
+        role="search"
+        className={cn(
+          "border-hairline bg-surface min-w-0 items-center gap-2.5 rounded-full border-2 px-4 py-2.5",
+          className,
+        )}
+      >
+        <SearchIcon size={16} className="text-fg-subtle flex-none" />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setMobileSearchOpen(false);
+          }}
+          autoFocus={autoFocus}
+          placeholder="Search food or restaurants"
+          aria-label="Search food or restaurants"
+          className="text-fg placeholder:text-fg-subtle w-full min-w-0 bg-transparent text-sm outline-none"
+        />
+      </form>
     );
   }
 
@@ -73,7 +105,7 @@ export function SiteHeader({
       )}
     >
       <nav className="shell max-w-page flex h-[var(--header-h)] items-center gap-4">
-        <Logo className="flex-none" />
+        <Logo compact className="flex-none" />
 
         {variant === "app" ? (
           <div className="hidden sm:block">
@@ -104,26 +136,33 @@ export function SiteHeader({
         )}
 
         {showSearch ? (
-          <form
-            onSubmit={onSubmit}
-            role="search"
-            className="border-hairline bg-surface mx-auto flex min-w-0 flex-1 items-center gap-2.5 rounded-full border-2 px-4 py-2.5 md:max-w-[420px]"
-          >
-            <SearchIcon size={16} className="text-fg-subtle flex-none" />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search food or restaurants"
-              aria-label="Search food or restaurants"
-              className="text-fg placeholder:text-fg-subtle w-full min-w-0 bg-transparent text-sm outline-none"
-            />
-          </form>
+          <>
+            {searchForm("mx-auto hidden flex-1 sm:flex md:max-w-[420px]")}
+            <span className="flex-1 sm:hidden" />
+          </>
         ) : (
           <span className="flex-1" />
         )}
 
-        <div className="flex flex-none items-center gap-2.5">
+        <div className="flex flex-none items-center gap-2 sm:gap-2.5">
+          {showSearch && (
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((open) => !open)}
+              aria-label="Search food or restaurants"
+              aria-expanded={mobileSearchOpen}
+              aria-controls="mobile-search"
+              className={cn(
+                "flex size-9.5 items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out-strong)] active:scale-95 sm:hidden",
+                mobileSearchOpen
+                  ? "bg-primary text-canvas"
+                  : "bg-surface-alt text-primary",
+              )}
+            >
+              <SearchIcon size={18} />
+            </button>
+          )}
+
           {/* Notifications belong to an account, so the bell only appears
               once there's a session to attach them to. */}
           {session && (
@@ -197,6 +236,12 @@ export function SiteHeader({
           )}
         </div>
       </nav>
+
+      {showSearch && mobileSearchOpen && (
+        <div id="mobile-search" className="shell pb-3 sm:hidden">
+          {searchForm("flex w-full", true)}
+        </div>
+      )}
 
       <NotificationsDialog
         open={notificationsOpen}

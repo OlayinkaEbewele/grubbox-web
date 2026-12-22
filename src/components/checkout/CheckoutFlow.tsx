@@ -200,7 +200,11 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
       </ol>
 
       <div className="shell max-w-app flex flex-1 flex-col items-start gap-12 pt-6 pb-page-bottom lg:flex-row">
-        <div className="min-w-0 flex-1">
+        {/* `w-full` matters below `lg`: the parent is a column with
+            `items-start`, so without it this column sizes to its content and
+            the add-on rail's full scroll width (~900px) becomes the column's,
+            pushing Place Order off a phone screen. */}
+        <div className="w-full min-w-0 flex-1">
           {/* Step 1 — the order --------------------------------------------- */}
           {step === 0 && (
             <section>
