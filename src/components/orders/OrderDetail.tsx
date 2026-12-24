@@ -9,6 +9,8 @@ import { ReviewDialog } from "@/components/orders/ReviewDialog";
 import { OrderDetailSkeleton } from "@/components/orders/OrderSkeletons";
 import { StarRating } from "@/components/orders/StarRating";
 import { useCart } from "@/lib/cart";
+import { SignInPrompt } from "@/components/auth/SignInPrompt";
+import { useAuth } from "@/lib/auth";
 import { useOrder, useOrdersHydrated } from "@/lib/orders";
 import { useReviews } from "@/lib/reviews";
 import { formatNaira, pluralize } from "@/lib/format";
@@ -36,6 +38,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const router = useRouter();
   const order = useOrder(orderId);
   const hydrated = useOrdersHydrated();
+  const { session } = useAuth();
   const { replaceWith } = useCart();
   const { reviewFor, hydrated: reviewsHydrated } = useReviews();
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -44,6 +47,17 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     return (
       <div className="shell max-w-narrow pt-page-top pb-page-bottom">
         <OrderDetailSkeleton />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="shell max-w-narrow pt-page-top pb-page-bottom">
+        <SignInPrompt
+          title="Sign in to see this order"
+          description="Orders, receipts and live tracking are tied to your account."
+        />
       </div>
     );
   }
