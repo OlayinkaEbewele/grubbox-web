@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { createPersistentStore, useHydrated, useStore } from "@/lib/store";
 import type {
@@ -29,11 +29,23 @@ export interface Order {
   etaMinutes: number;
   status: OrderStatus;
   /**
+   * Where it's going, exactly as checkout showed it. Null for pickup. Orders
+   * saved before this existed have none, and say so rather than guess.
+   */
+  deliveryAddress?: DeliveryAddress | null;
+  /**
    * The account that placed it. Orders share one browser store, so this is
    * what keeps one person's history from showing up under another's sign-in.
    * Orders saved before it existed have none and belong to nobody.
    */
   customerEmail?: string;
+}
+
+export interface DeliveryAddress {
+  /** "Current location · Lekki Phase 1", "Home · Lekki Phase 1". */
+  label: string;
+  /** The line a rider reads: "12 Ajose Adeogun St, Victoria Island". */
+  line: string;
 }
 
 function normalise(email: string): string {
@@ -92,3 +104,107 @@ export function useOrder(id: string): Order | null {
 }
 
 export const useOrdersHydrated = useHydrated;
+
+// --- progress ----------------------------------------------------------------
+//
+// Nothing moves orders along in a mock backend, so every screen derives an
+// order's stage from the clock with this one function. Before it existed the
+// confirmation, list, detail and tracking screens each guessed on their own
+// and disagreed — and tracking ticked off steps timed in the future.
+
+export type OrderStageKey =
+  | "placed"
+  | "preparing"
+  | "on-the-way"
+  | "delivered"
+  | "ready";
+
+export interface OrderStage {
+  key: OrderStageKey;
+  label: string;
+  /** When the stage starts — actual if it has, expected if it hasn't. */
+  at: Date;
+  /** The stage has been reached. */
+  reached: boolean;
+  /** The stage the order is in right now. */
+  current: boolean;
+}
+
+export interface OrderProgress {
+  stages: OrderStage[];
+  current: OrderStage;
+  /** Still in flight: delivery or pickup hasn't happened yet. */
+  active: boolean;
+  /** When it arrives (delivery) or is ready (pickup). */
+  arrivesAt: Date;
+  /** Whole minutes until `arrivesAt`, never below zero. */
+  minutesLeft: number;
+}
+
+/** When each stage starts, in minutes after the order is placed. */
+function schedule(order: Order): [OrderStageKey, string, number][] {
+  const eta = order.etaMinutes;
+  // The kitchen picks an order up within a couple of minutes.
+  const preparing = Math.min(2, eta);
+
+  if (order.fulfillment === "pickup") {
+    return [
+      ["placed", "Order placed", 0],
+      ["preparing", "Preparing", preparing],
+      ["ready", "Ready for pickup", eta],
+    ];
+  }
+
+  return [
+    ["placed", "Order placed", 0],
+    ["preparing", "Preparing", preparing],
+    // Cooking takes most of the window; the ride is the last stretch.
+    ["on-the-way", "On the way", Math.max(preparing, Math.round(eta * 0.6))],
+    ["delivered", "Delivered", eta],
+  ];
+}
+
+export function orderProgress(order: Order, now: number): OrderProgress {
+  const placed = new Date(order.placedAt).getTime();
+  // A real backend saying it's done outranks the clock.
+  const finished = order.status === "delivered";
+
+  const reachedFlags = schedule(order).map(
+    ([, , offset]) => finished || placed + offset * 60_000 <= now,
+  );
+  const currentIndex = Math.max(0, reachedFlags.lastIndexOf(true));
+
+  const stages = schedule(order).map(([key, label, offset], index) => ({
+    key,
+    label,
+    at: new Date(placed + offset * 60_000),
+    reached: reachedFlags[index],
+    current: index === currentIndex,
+  }));
+
+  const last = stages[stages.length - 1];
+  const active = !last.reached;
+
+  return {
+    stages,
+    current: stages[currentIndex],
+    active,
+    arrivesAt: last.at,
+    minutesLeft: active ? Math.max(0, Math.ceil((last.at.getTime() - now) / 60_000)) : 0,
+  };
+}
+
+/**
+ * The current time, refreshed every `intervalMs` so screens showing order
+ * progress move on without a reload.
+ */
+export function useNow(intervalMs = 15_000): number {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(id);
+  }, [intervalMs]);
+
+  return now;
+}

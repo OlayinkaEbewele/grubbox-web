@@ -4,17 +4,16 @@ import { ButtonLink } from "@/components/ui/Button";
 import { OrderConfirmationSkeleton } from "@/components/orders/OrderSkeletons";
 import { SignInPrompt } from "@/components/auth/SignInPrompt";
 import { useAuth } from "@/lib/auth";
-import { useOrder, useOrdersHydrated } from "@/lib/orders";
-import { formatNaira } from "@/lib/format";
+import { orderProgress, useNow, useOrder, useOrdersHydrated } from "@/lib/orders";
+import { formatClock, formatNaira } from "@/lib/format";
 import { cn } from "@/lib/cn";
-
-const STAGES = ["Order placed", "Preparing", "On the way", "Delivered"];
 
 export function OrderConfirmation({ orderId }: { orderId: string }) {
   // Orders live in localStorage for now, so they only resolve on the client.
   const order = useOrder(orderId);
   const hydrated = useOrdersHydrated();
   const { session } = useAuth();
+  const now = useNow();
 
   if (!hydrated) {
     return (
@@ -51,7 +50,11 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
     );
   }
 
-  const eta = order.fulfillment === "delivery" ? "25–35 min" : "10–15 min";
+  const progress = orderProgress(order, now);
+  const isDelivery = order.fulfillment === "delivery";
+  const eta = progress.active
+    ? `~${formatClock(progress.arrivesAt)}`
+    : progress.current.label;
 
   return (
     <>
@@ -71,8 +74,10 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
 
         <h1 className="font-display mb-2.5 text-[32px]">Order confirmed!</h1>
         <p className="text-fg-subtle mb-8 max-w-[400px] text-[15px] leading-relaxed">
-          {order.restaurantName} is preparing your order. We&rsquo;ll notify you the
-          moment it&rsquo;s on its way.
+          {order.restaurantName} has your order.{" "}
+          {isDelivery
+            ? "We’ll let you know the moment it’s on its way."
+            : "We’ll let you know when it’s ready to collect."}
         </p>
 
         <section className="border-hairline bg-surface mb-6 w-full rounded-3xl border-2 p-6 text-left">
@@ -85,23 +90,26 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
             </div>
             <div className="text-right">
               <h2 className="text-fg-subtle mb-0.5 text-xs font-semibold">
-                Estimated arrival
+                {isDelivery ? "Estimated arrival" : "Ready for pickup"}
               </h2>
               <p className="text-primary text-base font-extrabold">{eta}</p>
             </div>
           </div>
 
           <ol className="mb-5 flex items-center gap-1.5" aria-label="Order progress">
-            {STAGES.map((stage, index) => (
+            {progress.stages.map((stage) => (
               <li
-                key={stage}
-                aria-current={index === 0 ? "step" : undefined}
+                key={stage.key}
+                aria-current={stage.current ? "step" : undefined}
                 className={cn(
-                  "h-1.5 flex-1 rounded-full",
-                  index === 0 ? "bg-primary" : "bg-hairline",
+                  "h-1.5 flex-1 rounded-full transition-colors duration-500",
+                  stage.reached ? "bg-primary" : "bg-hairline",
                 )}
               >
-                <span className="sr-only">{stage}</span>
+                <span className="sr-only">
+                  {stage.label}
+                  {stage.reached ? " (done)" : ""}
+                </span>
               </li>
             ))}
           </ol>
@@ -110,9 +118,9 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
             aria-hidden="true"
             className="text-fg-subtle mb-6 flex justify-between text-[11.5px] font-bold"
           >
-            {STAGES.map((stage, index) => (
-              <span key={stage} className={index === 0 ? "text-primary" : undefined}>
-                {stage}
+            {progress.stages.map((stage) => (
+              <span key={stage.key} className={stage.current ? "text-primary" : undefined}>
+                {stage.label}
               </span>
             ))}
           </div>
