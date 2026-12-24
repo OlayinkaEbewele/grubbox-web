@@ -11,17 +11,11 @@ import { StarRating } from "@/components/orders/StarRating";
 import { useCart } from "@/lib/cart";
 import { SignInPrompt } from "@/components/auth/SignInPrompt";
 import { useAuth } from "@/lib/auth";
-import { useOrder, useOrdersHydrated } from "@/lib/orders";
+import { orderProgress, useNow, useOrder, useOrdersHydrated } from "@/lib/orders";
 import { useReviews } from "@/lib/reviews";
 import { formatNaira, pluralize } from "@/lib/format";
-import { PAYMENT_METHODS, DEFAULT_ADDRESS } from "@/lib/data";
+import { PAYMENT_METHODS } from "@/lib/data";
 import { cn } from "@/lib/cn";
-
-/** Same clock-based rule the order list uses: active until the ETA passes. */
-function isActive(placedAt: string, etaMinutes: number, status: string): boolean {
-  if (status === "delivered") return false;
-  return (Date.now() - new Date(placedAt).getTime()) / 60_000 < etaMinutes;
-}
 
 function formatPlacedAt(placedAt: string): string {
   const date = new Date(placedAt);
@@ -42,6 +36,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const { replaceWith } = useCart();
   const { reviewFor, hydrated: reviewsHydrated } = useReviews();
   const [reviewOpen, setReviewOpen] = useState(false);
+  const now = useNow();
 
   if (!hydrated || !reviewsHydrated) {
     return (
@@ -75,7 +70,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     );
   }
 
-  const active = isActive(order.placedAt, order.etaMinutes, order.status);
+  const progress = orderProgress(order, now);
+  const active = progress.active;
+  const isDelivery = order.fulfillment === "delivery";
   const review = reviewFor(order.id);
   const itemCount = order.lines.reduce((sum, line) => sum + line.quantity, 0);
   const payment =
@@ -120,7 +117,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               : "bg-[rgba(74,222,128,0.15)] text-success",
           )}
         >
-          {active ? "On the way" : "Delivered"}
+          {progress.current.label}
         </span>
       </div>
 
@@ -231,11 +228,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       <section className="border-hairline bg-surface mb-6 grid gap-5 rounded-3xl border-2 p-6 sm:grid-cols-2">
         <div>
           <h2 className="text-fg-subtle mb-1.5 text-xs font-semibold">
-            {order.fulfillment === "delivery" ? "Delivered to" : "Collected from"}
+            {isDelivery ? (active ? "Delivering to" : "Delivered to") : "Pick up from"}
           </h2>
           <p className="text-fg text-sm font-bold">
-            {order.fulfillment === "delivery"
-              ? DEFAULT_ADDRESS.line
+            {isDelivery
+              ? (order.deliveryAddress?.line ?? "Address not recorded")
               : order.restaurantAddress}
           </p>
           {order.instructions && (

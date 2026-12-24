@@ -5,40 +5,27 @@ import { useState } from "react";
 import { ButtonLink } from "@/components/ui/Button";
 import { OrderTrackingSkeleton } from "@/components/orders/OrderSkeletons";
 import { CheckIcon, ScooterIcon } from "@/components/icons";
-import { DEFAULT_ADDRESS } from "@/lib/data";
 import { SignInPrompt } from "@/components/auth/SignInPrompt";
 import { useAuth } from "@/lib/auth";
-import { useOrder, useOrdersHydrated } from "@/lib/orders";
+import { orderProgress, useNow, useOrder, useOrdersHydrated } from "@/lib/orders";
+import { formatClock, pluralize } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
 const RIDER = {
   name: "Tunde A.",
   rating: "4.9",
-  vehicle: "Honda · ABJ 442 KL",
-  minutesAway: 8,
+  // A Lagos plate: every area this demo delivers to in Lagos.
+  vehicle: "Honda · LSR 442 KL",
 };
 
 type MapView = "driver" | "route";
-
-function clockAt(placedAt: string, offsetMinutes: number) {
-  const time = new Date(placedAt);
-  time.setMinutes(time.getMinutes() + offsetMinutes);
-  // en-NG defaults to a 24-hour clock, which renders midnight as "0:07".
-  // The designed timeline reads "12:04 PM", so ask for 12-hour explicitly.
-  return time
-    .toLocaleTimeString("en-NG", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    })
-    .replace(/\b(am|pm)\b/i, (meridiem) => meridiem.toUpperCase());
-}
 
 export function OrderTracking({ orderId }: { orderId: string }) {
   const order = useOrder(orderId);
   const hydrated = useOrdersHydrated();
   const { session } = useAuth();
   const [view, setView] = useState<MapView>("route");
+  const now = useNow();
 
   if (!hydrated) {
     return (
@@ -72,16 +59,35 @@ export function OrderTracking({ orderId }: { orderId: string }) {
     );
   }
 
-  const timeline = [
-    { label: "Order placed", time: clockAt(order.placedAt, 0), done: true },
-    { label: "Restaurant preparing", time: clockAt(order.placedAt, 3), done: true },
-    { label: "Rider picked up order", time: clockAt(order.placedAt, 18), done: true },
-    {
-      label: `On the way — ${RIDER.minutesAway} mins`,
-      time: `Arriving ~${clockAt(order.placedAt, order.etaMinutes)}`,
-      done: false,
-    },
-  ];
+  const progress = orderProgress(order, now);
+  const isDelivery = order.fulfillment === "delivery";
+  const minutes = `${progress.minutesLeft} ${pluralize(progress.minutesLeft, "min")}`;
+  const riderName = RIDER.name.split(" ")[0];
+
+  // Only stages that have happened get a tick and a time; the rest say when
+  // they're expected instead of claiming to be done.
+  const timeline = progress.stages.map((stage) => {
+    const live = stage.current && progress.active;
+    return {
+      key: stage.key,
+      label:
+        live && stage.key === "on-the-way" ? `On the way — ${minutes}` : stage.label,
+      time: stage.reached
+        ? formatClock(stage.at)
+        : `Expected ~${formatClock(stage.at)}`,
+      state: live ? "current" : stage.reached ? "done" : "upcoming",
+    } as const;
+  });
+
+  const mapNote = !progress.active
+    ? isDelivery
+      ? `✅ Delivered at ${formatClock(progress.arrivesAt)}`
+      : "✅ Ready for pickup"
+    : !isDelivery
+      ? `🍳 Ready in ${minutes}`
+      : progress.current.key === "on-the-way"
+        ? `🛵 ${riderName} is ${minutes} away`
+        : `🍳 Being prepared · arriving ~${formatClock(progress.arrivesAt)}`;
 
   return (
     <>
@@ -187,49 +193,52 @@ export function OrderTracking({ orderId }: { orderId: string }) {
             </div>
 
             <p className="text-canvas absolute right-4 bottom-25 rounded-full bg-white/95 px-3.5 py-2 text-[13px] font-extrabold whitespace-nowrap shadow-[0_6px_16px_-8px_rgba(0,0,0,0.4)]">
-              🛵 {RIDER.name.split(" ")[0]} is {RIDER.minutesAway} mins away
+              {mapNote}
             </p>
 
-            <div className="bg-surface absolute inset-x-5 bottom-5 flex items-center gap-4 rounded-[20px] p-4.5 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.5)]">
-              <span
-                aria-hidden="true"
-                className="bg-surface-alt flex size-13 flex-none items-center justify-center rounded-full text-[22px]"
-              >
-                🧑🏾
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-extrabold">{RIDER.name}</p>
-                <p className="text-fg-subtle text-[12.5px]">
-                  ★ {RIDER.rating} · Rider · {RIDER.vehicle}
-                </p>
+            {/* A pickup has no rider to call. */}
+            {isDelivery && (
+              <div className="bg-surface absolute inset-x-5 bottom-5 flex items-center gap-4 rounded-[20px] p-4.5 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.5)]">
+                <span
+                  aria-hidden="true"
+                  className="bg-surface-alt flex size-13 flex-none items-center justify-center rounded-full text-[22px]"
+                >
+                  🧑🏾
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-extrabold">{RIDER.name}</p>
+                  <p className="text-fg-subtle text-[12.5px]">
+                    ★ {RIDER.rating} · Rider · {RIDER.vehicle}
+                  </p>
+                </div>
+                <Link
+                  href={`/orders/${order.id}/call`}
+                  aria-label={`Call ${RIDER.name}`}
+                  className="bg-surface-2 flex size-10.5 flex-none items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out-strong)] active:scale-95"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.6A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2Z"
+                      stroke="#fff"
+                      strokeWidth="1.7"
+                    />
+                  </svg>
+                </Link>
+                <Link
+                  href={`/orders/${order.id}/message`}
+                  aria-label={`Message ${RIDER.name}`}
+                  className="bg-surface-3 flex size-10.5 flex-none items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out-strong)] active:scale-95"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+                      stroke="var(--color-fg)"
+                      strokeWidth="1.7"
+                    />
+                  </svg>
+                </Link>
               </div>
-              <Link
-                href={`/orders/${order.id}/call`}
-                aria-label={`Call ${RIDER.name}`}
-                className="bg-surface-2 flex size-10.5 flex-none items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out-strong)] active:scale-95"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.6A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2Z"
-                    stroke="#fff"
-                    strokeWidth="1.7"
-                  />
-                </svg>
-              </Link>
-              <Link
-                href={`/orders/${order.id}/message`}
-                aria-label={`Message ${RIDER.name}`}
-                className="bg-surface-3 flex size-10.5 flex-none items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out-strong)] active:scale-95"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-                    stroke="var(--color-fg)"
-                    strokeWidth="1.7"
-                  />
-                </svg>
-              </Link>
-            </div>
+            )}
           </div>
         </div>
 
@@ -239,22 +248,30 @@ export function OrderTracking({ orderId }: { orderId: string }) {
 
           <ol className="mb-5">
             {timeline.map((entry, index) => (
-              <li key={entry.label} className="flex gap-4">
+              <li
+                key={entry.key}
+                aria-current={entry.state === "current" ? "step" : undefined}
+                className="flex gap-4"
+              >
                 <div className="flex flex-none flex-col items-center">
                   <span
                     className={cn(
                       "flex size-7 items-center justify-center rounded-full text-white",
-                      entry.done ? "bg-success" : "bg-primary",
+                      entry.state === "done" && "bg-success",
+                      entry.state === "current" && "bg-primary",
+                      entry.state === "upcoming" && "border-hairline border-2",
                     )}
                   >
-                    {entry.done && <CheckIcon size={14} />}
+                    {entry.state === "done" && <CheckIcon size={14} />}
                   </span>
                   {index < timeline.length - 1 && (
                     <span
                       aria-hidden="true"
                       className={cn(
                         "my-1 min-h-6 w-0.5 flex-1",
-                        index < timeline.length - 2 ? "bg-success" : "bg-hairline",
+                        timeline[index + 1].state === "upcoming"
+                          ? "bg-hairline"
+                          : "bg-success",
                       )}
                     />
                   )}
@@ -263,7 +280,9 @@ export function OrderTracking({ orderId }: { orderId: string }) {
                   <p
                     className={cn(
                       "text-[14.5px] font-extrabold",
-                      entry.done ? "text-fg" : "text-primary",
+                      entry.state === "done" && "text-fg",
+                      entry.state === "current" && "text-primary",
+                      entry.state === "upcoming" && "text-fg-subtle",
                     )}
                   >
                     {entry.label}
@@ -290,10 +309,10 @@ export function OrderTracking({ orderId }: { orderId: string }) {
           <div className="bg-hairline mb-5 h-px" />
 
           <p className="text-fg-subtle text-[13px] leading-relaxed">
-            {order.fulfillment === "delivery" ? "Deliver to " : "Pick up from "}
+            {isDelivery ? "Deliver to " : "Pick up from "}
             <strong className="text-fg">
-              {order.fulfillment === "delivery"
-                ? DEFAULT_ADDRESS.line
+              {isDelivery
+                ? (order.deliveryAddress?.line ?? "Address not recorded")
                 : order.restaurantAddress}
             </strong>
           </p>

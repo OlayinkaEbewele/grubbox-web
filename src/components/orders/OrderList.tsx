@@ -16,22 +16,18 @@ import { useFavourites } from "@/lib/favourites";
 import { useReviews } from "@/lib/reviews";
 import { ReviewDialog } from "@/components/orders/ReviewDialog";
 import { StarRating } from "@/components/orders/StarRating";
-import { useOrders, useOrdersHydrated, type Order } from "@/lib/orders";
+import {
+  orderProgress,
+  useNow,
+  useOrders,
+  useOrdersHydrated,
+  type Order,
+} from "@/lib/orders";
 import { formatNaira, pluralize } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
 const TABS = ["All orders", "Active"] as const;
 
-/**
- * Nothing moves orders along in a mock backend, so progress is simulated from
- * the clock: an order is active until its promised ETA passes.
- */
-function isActive(order: Order): boolean {
-  if (order.status === "delivered") return false;
-  const elapsedMinutes =
-    (Date.now() - new Date(order.placedAt).getTime()) / 60_000;
-  return elapsedMinutes < order.etaMinutes;
-}
 
 function formatPlacedAt(placedAt: string): string {
   const date = new Date(placedAt);
@@ -65,6 +61,7 @@ export function OrderList({ covers }: OrderListProps) {
   const { isFavourite, toggle } = useFavourites();
   const { reviewFor } = useReviews();
   const [reviewing, setReviewing] = useState<Order | null>(null);
+  const now = useNow();
 
   if (!hydrated || !authHydrated) return <OrderListSkeleton />;
 
@@ -77,7 +74,8 @@ export function OrderList({ covers }: OrderListProps) {
     );
   }
 
-  const visible = tab === 1 ? orders.filter(isActive) : orders;
+  const visible =
+    tab === 1 ? orders.filter((order) => orderProgress(order, now).active) : orders;
 
   function reorder(order: Order) {
     replaceWith(
@@ -122,7 +120,8 @@ export function OrderList({ covers }: OrderListProps) {
       ) : (
         <ul className="flex flex-col gap-4">
           {visible.map((order) => {
-            const active = isActive(order);
+            const progress = orderProgress(order, now);
+            const active = progress.active;
             const itemCount = order.lines.reduce(
               (sum, l) => sum + l.quantity,
               0,
@@ -169,7 +168,7 @@ export function OrderList({ covers }: OrderListProps) {
                           : "bg-[rgba(74,222,128,0.15)] text-success",
                       )}
                     >
-                      {active ? "On the way" : "Delivered"}
+                      {progress.current.label}
                     </span>
                   </div>
                 </div>

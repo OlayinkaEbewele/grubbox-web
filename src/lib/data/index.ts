@@ -156,6 +156,6 @@ export const SERVICE_FEE = 100;
 
 export const DEFAULT_ADDRESS = {
   label: "Home · Lekki Phase 1",
-  line: "12 Admiralty Way, Lekki Phase 1, Lagos",
+  line: "7 Fola Osibo Road, Lekki Phase 1, Lagos",
   area: "Lekki Phase 1",
 };

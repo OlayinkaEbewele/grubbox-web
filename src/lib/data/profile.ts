@@ -37,7 +37,7 @@ export const SAVED_ADDRESSES: SavedAddress[] = [
     icon: "🏠",
     label: "Home",
     type: "House",
-    detail: "12 Admiralty Way, Lekki Phase 1, Lagos",
+    detail: "7 Fola Osibo Road, Lekki Phase 1, Lagos",
   },
   {
     id: "work",

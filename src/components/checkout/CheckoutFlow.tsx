@@ -20,7 +20,7 @@ import {
 import { useCart } from "@/lib/cart";
 import { useLocation } from "@/lib/location";
 import { useAuth } from "@/lib/auth";
-import { createOrder } from "@/lib/orders";
+import { createOrder, type DeliveryAddress } from "@/lib/orders";
 import { calculateTotals, discountFor } from "@/lib/pricing";
 import { formatNaira } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -95,6 +95,18 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
     );
   }
 
+  // What the delivery step shows is what the order records, so the order,
+  // its tracking page and the rider all read the same address.
+  const deliveryAddress: DeliveryAddress = detected
+    ? {
+        label:
+          detected.source === "detected"
+            ? `Current location · ${detected.area}`
+            : detected.area,
+        line: detected.line ?? `${detected.area}, ${detected.city}`,
+      }
+    : { label: DEFAULT_ADDRESS.label, line: DEFAULT_ADDRESS.line };
+
   function placeOrder() {
     if (!restaurant) return;
     // Orders belong to an account. A guest is asked to sign in here rather
@@ -117,6 +129,7 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
       couponCode: coupon.code,
       instructions,
       etaMinutes: fulfillment === "delivery" ? 25 : 10,
+      deliveryAddress: fulfillment === "delivery" ? deliveryAddress : null,
     });
 
     clear();
@@ -335,14 +348,12 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
                         </span>
                         <div>
                           <p className="mb-0.75 text-[14.5px] font-extrabold">
-                            {detected
-                              ? `Current location · ${detected.area}`
-                              : DEFAULT_ADDRESS.label}
+                            {deliveryAddress.label}
                           </p>
+                          {/* Raw coordinates mean nothing to a customer or a
+                              rider, so only the address line is shown. */}
                           <p className="text-fg-subtle text-[13.5px]">
-                            {detected
-                              ? `${detected.area}, ${detected.city} · ${detected.lat.toFixed(4)}, ${detected.lng.toFixed(4)}`
-                              : DEFAULT_ADDRESS.line}
+                            {deliveryAddress.line}
                           </p>
                         </div>
                       </div>
