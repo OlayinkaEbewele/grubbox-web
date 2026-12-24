@@ -8,7 +8,7 @@ import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CheckoutSkeleton } from "@/components/checkout/CheckoutSkeleton";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
-import { CheckIcon, PinIcon, RefreshIcon } from "@/components/icons";
+import { AlertIcon, CheckIcon, PinIcon, RefreshIcon } from "@/components/icons";
 import {
   CHECKOUT_ADDONS,
   COUPONS,
@@ -20,6 +20,7 @@ import {
 import { useCart } from "@/lib/cart";
 import { useLocation } from "@/lib/location";
 import { useAuth } from "@/lib/auth";
+import { useMinimumOrder } from "@/lib/restaurant-settings";
 import { createOrder, type DeliveryAddress } from "@/lib/orders";
 import { calculateTotals, discountFor } from "@/lib/pricing";
 import { formatNaira } from "@/lib/format";
@@ -58,6 +59,14 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
     () => restaurants.find((r) => r.slug === cart.restaurantSlug) ?? null,
     [restaurants, cart.restaurantSlug],
   );
+
+  // Set by the kitchen. Measured on food alone — before fees, tip and
+  // discounts — so a coupon can't push an order back under it.
+  const minimumOrder = useMinimumOrder(
+    restaurant ?? { slug: "", minimumOrder: 0 },
+  );
+  const shortBy = Math.max(0, minimumOrder - subtotal);
+  const belowMinimum = shortBy > 0;
 
   const coupon = COUPONS[couponIndex];
   const totals = calculateTotals({
@@ -108,7 +117,7 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
     : { label: DEFAULT_ADDRESS.label, line: DEFAULT_ADDRESS.line };
 
   function placeOrder() {
-    if (!restaurant) return;
+    if (!restaurant || belowMinimum) return;
     // Orders belong to an account. A guest is asked to sign in here rather
     // than when they open checkout, so building the cart costs them nothing.
     if (!session) {
@@ -227,6 +236,33 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
             the add-on rail's full scroll width (~900px) becomes the column's,
             pushing Place Order off a phone screen. */}
         <div className="w-full min-w-0 flex-1">
+          {belowMinimum && (
+            <div
+              id="minimum-order-note"
+              role="status"
+              className="mb-6 flex items-start gap-3 rounded-2xl border-2 border-[rgba(247,200,115,0.3)] bg-[rgba(247,200,115,0.12)] px-4.5 py-3.5"
+            >
+              <AlertIcon className="text-accent mt-0.5 flex-none" />
+              <div className="min-w-0 flex-1">
+                <p className="text-fg text-[13.5px] font-extrabold">
+                  Add {formatNaira(shortBy)} more to place this order
+                </p>
+                <p className="text-fg-subtle text-[12.5px]">
+                  {restaurant.name} has a {formatNaira(minimumOrder)} minimum,
+                  counted on food before fees and discounts.
+                </p>
+              </div>
+              <ButtonLink
+                href={`/restaurants/${restaurant.slug}`}
+                size="sm"
+                variant="outline"
+                className="flex-none"
+              >
+                Add items
+              </ButtonLink>
+            </div>
+          )}
+
           {/* Step 1 — the order --------------------------------------------- */}
           {step === 0 && (
             <section>
@@ -576,11 +612,21 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
             )}
 
             {step < 2 ? (
-              <Button size="lg" onClick={() => setStep(step + 1)}>
+              <Button
+                size="lg"
+                onClick={() => setStep(step + 1)}
+                disabled={belowMinimum}
+                aria-describedby={belowMinimum ? "minimum-order-note" : undefined}
+              >
                 {step === 0 ? "Continue to Delivery" : "Continue to Payment"}
               </Button>
             ) : (
-              <Button size="lg" onClick={placeOrder} disabled={placing}>
+              <Button
+                size="lg"
+                onClick={placeOrder}
+                disabled={placing || belowMinimum}
+                aria-describedby={belowMinimum ? "minimum-order-note" : undefined}
+              >
                 {placing
                   ? "Placing order…"
                   : session
