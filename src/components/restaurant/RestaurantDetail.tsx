@@ -9,6 +9,7 @@ import { MenuItemRow } from "./MenuItemRow";
 import { ClockIcon, HeartIcon } from "@/components/icons";
 import { useCart } from "@/lib/cart";
 import { useFavourites } from "@/lib/favourites";
+import { useMinimumOrder } from "@/lib/restaurant-settings";
 import { formatNaira } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import type { Restaurant } from "@/lib/types";
@@ -16,6 +17,7 @@ import type { Restaurant } from "@/lib/types";
 export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
   const [activeSection, setActiveSection] = useState(0);
   const { add } = useCart();
+  const minimumOrder = useMinimumOrder(restaurant);
   const { isFavourite, toggle } = useFavourites();
   const favourite = isFavourite(restaurant.slug);
 
@@ -154,7 +156,10 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
                   : formatNaira(restaurant.deliveryFee),
             },
             { label: "Delivery time", value: restaurant.deliveryTime },
-            { label: "Minimum order", value: formatNaira(restaurant.minimumOrder) },
+            {
+              label: "Minimum order",
+              value: minimumOrder === 0 ? "None" : formatNaira(minimumOrder),
+            },
             { label: "Open hours", value: restaurant.openHours },
           ].map((fact, index) => (
             <div
@@ -284,7 +289,7 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
         </div>
       </main>
 
-      <CartBar />
+      <CartBar restaurant={restaurant} />
     </>
   );
 }

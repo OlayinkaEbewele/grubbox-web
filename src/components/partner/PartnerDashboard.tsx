@@ -22,13 +22,19 @@ import {
   usePartnerMenu,
 } from "@/lib/partner";
 import { PartnerSignedOut } from "./PartnerSignedOut";
+import type { Restaurant } from "@/lib/types";
 
 /** Seconds a new order is held before auto-accept fires. */
 const AUTO_ACCEPT_DELAY = 2;
 /** Prep window granted when an order is accepted. */
 const PREP_WINDOW = 900;
 
-export function PartnerDashboard() {
+interface PartnerDashboardProps {
+  /** The kitchen's customer listing — the defaults its settings start from. */
+  listing: Pick<Restaurant, "slug" | "name" | "minimumOrder">;
+}
+
+export function PartnerDashboard({ listing }: PartnerDashboardProps) {
   const [view, setView] = useState<PartnerView>("dashboard");
   // The live feed stays in memory: its prep timers tick every second, so
   // persisting it would mean writing to storage 60 times a minute.
@@ -172,7 +178,7 @@ export function PartnerDashboard() {
           <MenuView menu={menu} onToggle={setItemAvailable} />
         )}
         {view === "earnings" && <EarningsView />}
-        {view === "settings" && <SettingsView />}
+        {view === "settings" && <SettingsView listing={listing} />}
       </main>
 
       <OnboardingDialog

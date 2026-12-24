@@ -302,6 +302,8 @@ export const KITCHEN_STATUS: Record<
 };
 
 export const PARTNER_PROFILE = {
+  /** The customer-facing listing this kitchen runs. */
+  slug: "bukka-hut",
   name: "Bukka Hut",
   address: "14 Admiralty Way, Lekki Phase 1",
   opens: "9:00 AM",
