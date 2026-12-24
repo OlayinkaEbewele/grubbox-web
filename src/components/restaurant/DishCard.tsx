@@ -55,11 +55,11 @@ export function DishCard({ hit }: { hit: DishHit }) {
           <QuantityStepper
             quantity={quantity}
             label={item.name}
-            onIncrement={() => add(restaurant.slug, item)}
+            onIncrement={() => add(restaurant, item)}
             onDecrement={() => setQuantity(item.id, quantity - 1)}
           />
         ) : (
-          <AddButton label={item.name} onClick={() => add(restaurant.slug, item)} />
+          <AddButton label={item.name} onClick={() => add(restaurant, item)} />
         )}
       </div>
     </li>

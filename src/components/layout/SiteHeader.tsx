@@ -197,7 +197,11 @@ export function SiteHeader({
           <Link
             href="/checkout"
             className="bg-surface-alt text-primary relative flex size-9.5 items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out-strong)] active:scale-95"
-            aria-label={hydrated && count > 0 ? `Cart, ${count} items` : "Cart, empty"}
+            aria-label={
+              hydrated && count > 0
+                ? `Cart, ${count} ${count === 1 ? "item" : "items"}`
+                : "Cart, empty"
+            }
           >
             <CartIcon />
             {hydrated && count > 0 && (

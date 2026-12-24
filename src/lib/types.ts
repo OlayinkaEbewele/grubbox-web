@@ -55,7 +55,19 @@ export interface CartLine {
 
 export interface Cart {
   restaurantSlug: string | null;
+  /**
+   * Kept alongside the slug so the cart can name its kitchen ("2 items from
+   * Mama Cass Kitchen") without loading the restaurant list. Optional because
+   * carts persisted before it existed don't carry it.
+   */
+  restaurantName?: string | null;
   lines: CartLine[];
+}
+
+/** The slice of a restaurant the cart needs. A full `Restaurant` satisfies it. */
+export interface CartRestaurant {
+  slug: string;
+  name: string;
 }
 
 export type Fulfillment = "delivery" | "pickup";

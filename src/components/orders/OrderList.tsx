@@ -80,8 +80,12 @@ export function OrderList({ covers }: OrderListProps) {
   const visible = tab === 1 ? orders.filter(isActive) : orders;
 
   function reorder(order: Order) {
-    replaceWith(order.restaurantSlug, order.lines);
-    router.push("/checkout");
+    replaceWith(
+      { slug: order.restaurantSlug, name: order.restaurantName },
+      order.lines,
+      // Only once the swap happens: keeping the current cart stays put.
+      () => router.push("/checkout"),
+    );
   }
 
   if (orders.length === 0) {

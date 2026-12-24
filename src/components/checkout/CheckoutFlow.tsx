@@ -496,7 +496,7 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
                               size="sm"
                               quantity={quantity}
                               label={addon.name}
-                              onIncrement={() => add(restaurant.slug, item)}
+                              onIncrement={() => add(restaurant, item)}
                               onDecrement={() =>
                                 setQuantity(addon.id, quantity - 1)
                               }
@@ -504,7 +504,7 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
                           ) : (
                             <button
                               type="button"
-                              onClick={() => add(restaurant.slug, item)}
+                              onClick={() => add(restaurant, item)}
                               aria-label={`Add ${addon.name} to cart`}
                               className="bg-surface-3 text-primary size-6.5 rounded-full text-base font-extrabold transition-transform duration-150 ease-[var(--ease-out-strong)] active:scale-90"
                             >

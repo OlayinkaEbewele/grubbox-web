@@ -245,8 +245,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           size="lg"
           className="min-w-40 flex-1"
           onClick={() => {
-            replaceWith(order.restaurantSlug, order.lines);
-            router.push("/checkout");
+            replaceWith(
+              { slug: order.restaurantSlug, name: order.restaurantName },
+              order.lines,
+              // Only once the swap happens: keeping the current cart stays put.
+              () => router.push("/checkout"),
+            );
           }}
         >
           Reorder
