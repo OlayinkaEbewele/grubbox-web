@@ -6,6 +6,8 @@ import { ButtonLink } from "@/components/ui/Button";
 import { OrderTrackingSkeleton } from "@/components/orders/OrderSkeletons";
 import { CheckIcon, ScooterIcon } from "@/components/icons";
 import { DEFAULT_ADDRESS } from "@/lib/data";
+import { SignInPrompt } from "@/components/auth/SignInPrompt";
+import { useAuth } from "@/lib/auth";
 import { useOrder, useOrdersHydrated } from "@/lib/orders";
 import { cn } from "@/lib/cn";
 
@@ -35,12 +37,24 @@ function clockAt(placedAt: string, offsetMinutes: number) {
 export function OrderTracking({ orderId }: { orderId: string }) {
   const order = useOrder(orderId);
   const hydrated = useOrdersHydrated();
+  const { session } = useAuth();
   const [view, setView] = useState<MapView>("route");
 
   if (!hydrated) {
     return (
       <div className="shell max-w-app pt-page-top pb-page-bottom">
         <OrderTrackingSkeleton />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="shell max-w-narrow pt-page-top pb-page-bottom">
+        <SignInPrompt
+          title="Sign in to track this order"
+          description="Orders, receipts and live tracking are tied to your account."
+        />
       </div>
     );
   }

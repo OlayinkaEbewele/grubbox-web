@@ -19,6 +19,7 @@ import {
 } from "@/lib/data";
 import { useCart } from "@/lib/cart";
 import { useLocation } from "@/lib/location";
+import { useAuth } from "@/lib/auth";
 import { createOrder } from "@/lib/orders";
 import { calculateTotals, discountFor } from "@/lib/pricing";
 import { formatNaira } from "@/lib/format";
@@ -42,6 +43,7 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
     detect: detectLocation,
   } = useLocation();
   const locating = locationStatus === "locating";
+  const { session, openAuth } = useAuth();
 
   const [step, setStep] = useState(0);
   const [fulfillment, setFulfillment] = useState<Fulfillment>("delivery");
@@ -95,9 +97,16 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
 
   function placeOrder() {
     if (!restaurant) return;
+    // Orders belong to an account. A guest is asked to sign in here rather
+    // than when they open checkout, so building the cart costs them nothing.
+    if (!session) {
+      openAuth("login");
+      return;
+    }
     setPlacing(true);
 
     const order = createOrder({
+      customerEmail: session.email,
       restaurantSlug: restaurant.slug,
       restaurantName: restaurant.name,
       restaurantAddress: restaurant.address,
@@ -399,48 +408,74 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
             <section>
               <h1 className="font-display mb-6 text-3xl">Payment</h1>
 
-              <div
-                role="radiogroup"
-                aria-label="Payment method"
-                className="mb-7 flex flex-col gap-2.5"
-              >
-                {PAYMENT_METHODS.map((method, index) => {
-                  const selected = paymentIndex === index;
-                  return (
-                    <button
-                      key={method.id}
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setPaymentIndex(index)}
-                      className={cn(
-                        "flex items-center gap-3.5 rounded-2xl border-2 p-4 text-left",
-                        "transition-colors duration-150",
-                        selected
-                          ? "border-primary bg-surface-3"
-                          : "border-hairline bg-surface hover:border-primary",
-                      )}
+              {/* Saved cards and the wallet belong to an account, so a guest
+                  is asked to sign in instead of being shown someone's. */}
+              {!session ? (
+                <div className="border-hairline bg-surface mb-7 rounded-[20px] border-2 p-5">
+                  <h2 className="text-fg mb-1.5 text-[15px] font-extrabold">
+                    Sign in to pay
+                  </h2>
+                  <p className="text-fg-subtle mb-4 text-[13.5px] leading-relaxed">
+                    Your cards and Grub Box wallet live in your account. Your
+                    cart and delivery details stay as they are.
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    <Button size="sm" onClick={() => openAuth("login")}>
+                      Sign in
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openAuth("signup")}
                     >
-                      <span
-                        aria-hidden="true"
-                        className="bg-surface-3 flex size-10 flex-none items-center justify-center rounded-xl text-lg"
-                      >
-                        {method.icon}
-                      </span>
-                      <span className="text-fg flex-1 text-[14.5px] font-bold">
-                        {method.label}
-                      </span>
-                      <span
+                      Create account
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  role="radiogroup"
+                  aria-label="Payment method"
+                  className="mb-7 flex flex-col gap-2.5"
+                >
+                  {PAYMENT_METHODS.map((method, index) => {
+                    const selected = paymentIndex === index;
+                    return (
+                      <button
+                        key={method.id}
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setPaymentIndex(index)}
                         className={cn(
-                          "flex size-5 flex-none items-center justify-center rounded-full text-white",
-                          selected ? "bg-primary" : "bg-hairline",
+                          "flex items-center gap-3.5 rounded-2xl border-2 p-4 text-left",
+                          "transition-colors duration-150",
+                          selected
+                            ? "border-primary bg-surface-3"
+                            : "border-hairline bg-surface hover:border-primary",
                         )}
                       >
-                        {selected && <CheckIcon size={11} />}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        <span
+                          aria-hidden="true"
+                          className="bg-surface-3 flex size-10 flex-none items-center justify-center rounded-xl text-lg"
+                        >
+                          {method.icon}
+                        </span>
+                        <span className="text-fg flex-1 text-[14.5px] font-bold">
+                          {method.label}
+                        </span>
+                        <span
+                          className={cn(
+                            "flex size-5 flex-none items-center justify-center rounded-full text-white",
+                            selected ? "bg-primary" : "bg-hairline",
+                          )}
+                        >
+                          {selected && <CheckIcon size={11} />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="mb-7">
                 <h2 className="mb-3.5 text-[15px] font-extrabold">
@@ -535,7 +570,11 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
               </Button>
             ) : (
               <Button size="lg" onClick={placeOrder} disabled={placing}>
-                {placing ? "Placing order…" : "Place Order"}
+                {placing
+                  ? "Placing order…"
+                  : session
+                    ? "Place Order"
+                    : "Sign in to place order"}
               </Button>
             )}
           </div>

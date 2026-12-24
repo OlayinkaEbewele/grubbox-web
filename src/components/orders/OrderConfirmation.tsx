@@ -2,6 +2,8 @@
 
 import { ButtonLink } from "@/components/ui/Button";
 import { OrderConfirmationSkeleton } from "@/components/orders/OrderSkeletons";
+import { SignInPrompt } from "@/components/auth/SignInPrompt";
+import { useAuth } from "@/lib/auth";
 import { useOrder, useOrdersHydrated } from "@/lib/orders";
 import { formatNaira } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -12,11 +14,23 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
   // Orders live in localStorage for now, so they only resolve on the client.
   const order = useOrder(orderId);
   const hydrated = useOrdersHydrated();
+  const { session } = useAuth();
 
   if (!hydrated) {
     return (
       <div className="mx-auto w-full max-w-focus px-6 pt-6 pb-page-bottom">
         <OrderConfirmationSkeleton />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="mx-auto w-full max-w-focus px-6 pt-6 pb-page-bottom">
+        <SignInPrompt
+          title="Sign in to see this order"
+          description="Orders, receipts and live tracking are tied to your account."
+        />
       </div>
     );
   }
