@@ -246,7 +246,7 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
                     </span>
                     <button
                       type="button"
-                      onClick={() => add(restaurant.slug, item)}
+                      onClick={() => add(restaurant, item)}
                       aria-label={`Add ${item.name} to cart`}
                       className="bg-surface-3 text-primary size-6.5 rounded-full text-base font-extrabold transition-transform duration-150 ease-[var(--ease-out-strong)] active:scale-90"
                     >
@@ -275,7 +275,7 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
                   <MenuItemRow
                     key={item.id}
                     item={item}
-                    restaurantSlug={restaurant.slug}
+                    restaurant={restaurant}
                   />
                 ))}
               </ul>

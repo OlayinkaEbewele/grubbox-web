@@ -3,6 +3,7 @@ import { DM_Serif_Display, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthProvider } from "@/lib/auth";
 import { AuthDialogHost } from "@/components/auth/AuthDialog";
 import { CartProvider } from "@/lib/cart";
+import { CartConflictDialog } from "@/components/cart/CartConflictDialog";
 import { LocationProvider } from "@/lib/location";
 import "./globals.css";
 
@@ -33,7 +34,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="bg-canvas text-fg flex min-h-full flex-col">
         <AuthProvider>
           <LocationProvider>
-            <CartProvider>{children}</CartProvider>
+            <CartProvider>
+              {children}
+              {/* Mounted once so any add or reorder can ask before it
+                  replaces a cart from another restaurant. */}
+              <CartConflictDialog />
+            </CartProvider>
           </LocationProvider>
           {/* Mounted once so any page can summon it via `openAuth()`. */}
           <AuthDialogHost />

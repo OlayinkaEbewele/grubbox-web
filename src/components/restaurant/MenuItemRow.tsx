@@ -4,14 +4,14 @@ import Image from "next/image";
 import { AddButton, QuantityStepper } from "@/components/ui/QuantityStepper";
 import { useCart } from "@/lib/cart";
 import { formatNaira } from "@/lib/format";
-import type { MenuItem } from "@/lib/types";
+import type { CartRestaurant, MenuItem } from "@/lib/types";
 
 interface MenuItemRowProps {
   item: MenuItem;
-  restaurantSlug: string;
+  restaurant: CartRestaurant;
 }
 
-export function MenuItemRow({ item, restaurantSlug }: MenuItemRowProps) {
+export function MenuItemRow({ item, restaurant }: MenuItemRowProps) {
   const { quantityOf, add, setQuantity } = useCart();
   const quantity = quantityOf(item.id);
 
@@ -35,11 +35,11 @@ export function MenuItemRow({ item, restaurantSlug }: MenuItemRowProps) {
         <QuantityStepper
           quantity={quantity}
           label={item.name}
-          onIncrement={() => add(restaurantSlug, item)}
+          onIncrement={() => add(restaurant, item)}
           onDecrement={() => setQuantity(item.id, quantity - 1)}
         />
       ) : (
-        <AddButton label={item.name} onClick={() => add(restaurantSlug, item)} />
+        <AddButton label={item.name} onClick={() => add(restaurant, item)} />
       )}
     </li>
   );
