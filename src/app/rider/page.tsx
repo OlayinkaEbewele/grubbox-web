@@ -4,6 +4,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { AppFooter } from "@/components/layout/SiteFooter";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { AppStoreButtons } from "@/components/marketing/AppStoreButtons";
+import { APPS_AVAILABLE } from "@/lib/links";
 import { RiderAppScreens } from "@/components/rider/RiderAppScreens";
 import {
   AlertIcon,
@@ -99,12 +100,16 @@ export default function RiderLandingPage() {
           </h1>
           <p className="text-fg-subtle mx-auto mb-8 max-w-[520px] text-[17px] leading-relaxed">
             Deliver for Grub Box across Lagos &amp; Abuja, pick your own hours, and
-            get paid every week. Everything happens in the Grub Box Rider app —
-            download it to sign up.
+            get paid every week. Everything happens in the Grub Box Rider app —{" "}
+            {APPS_AVAILABLE
+              ? "download it to sign up."
+              : "sign-ups open there as soon as it launches."}
           </p>
           <AppStoreButtons className="justify-center" />
           <p className="text-fg-subtle mt-4 text-[13px]">
-            Free on iOS and Android · Sign up takes about 5 minutes
+            {APPS_AVAILABLE
+              ? "Free on iOS and Android · Sign up takes about 5 minutes"
+              : "Coming to iOS and Android · Sign up will take about 5 minutes"}
           </p>
         </div>
       </section>
@@ -205,15 +210,18 @@ export default function RiderLandingPage() {
         <div className="bg-primary text-canvas mx-auto flex max-w-[760px] flex-col items-center rounded-[28px] p-12 text-center">
           <h2 className="font-display mb-3.5 text-[30px]">Ready to hit the road?</h2>
           <p className="mb-7 max-w-[420px] text-[15px] opacity-85">
-            Download Grub Box Rider and sign up in the app. Hundreds of riders
-            already deliver with us.
+            {APPS_AVAILABLE
+              ? "Download Grub Box Rider and sign up in the app. Hundreds of riders already deliver with us."
+              : "Grub Box Rider is almost ready. Hundreds of riders already deliver with us — chat with our team to hear when sign-ups open."}
           </p>
           <AppStoreButtons className="justify-center" />
           <Link
-            href="/help"
+            href={APPS_AVAILABLE ? "/help" : "/help/chat"}
             className="text-canvas mt-6 text-[13.5px] font-bold underline decoration-[var(--color-canvas)]/40 underline-offset-4 transition-opacity hover:decoration-[var(--color-canvas)]"
           >
-            Questions? Visit the help center
+            {APPS_AVAILABLE
+              ? "Questions? Visit the help center"
+              : "Chat with us about riding"}
           </Link>
         </div>
       </section>

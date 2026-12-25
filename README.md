@@ -29,6 +29,23 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## External links
+
+The app store badges and the footer’s social links stay hidden or show
+"Coming soon" until their URLs are set. Add any of these to `.env` locally or
+to the Vercel project settings, then redeploy:
+
+| Variable | Used for |
+| --- | --- |
+| `NEXT_PUBLIC_IOS_APP_URL` | App Store badge (landing and rider pages) |
+| `NEXT_PUBLIC_ANDROID_APP_URL` | Google Play badge |
+| `NEXT_PUBLIC_INSTAGRAM_URL` | Footer social link |
+| `NEXT_PUBLIC_X_URL` | Footer social link |
+| `NEXT_PUBLIC_TIKTOK_URL` | Footer social link |
+
+Each must be a full `https://` URL. Setting either app URL also switches the
+landing and rider page copy from "coming soon" to "download".
+
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.

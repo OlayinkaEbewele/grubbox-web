@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { GrubMark } from "@/components/icons";
+import { SOCIAL_LINKS } from "@/lib/links";
 
 /**
- * Every href points at the route that page will eventually live on. The ones
- * that aren't built yet resolve to the 404, which is the honest answer — and
- * they start working the moment the route exists, with no link to revisit.
+ * Only pages that exist. About, Careers, How it works and Terms used to be
+ * listed here too and all 404’d; add them back when the pages are built.
  */
 const COLUMNS = [
   {
-    title: "Company",
+    title: "Order",
     links: [
-      { label: "How it works", href: "/how-it-works" },
-      { label: "About us", href: "/about" },
-      { label: "Careers", href: "/careers" },
+      { label: "Browse restaurants", href: "/browse" },
+      { label: "Your orders", href: "/orders" },
+      { label: "Saved restaurants", href: "/favourites" },
     ],
   },
   {
@@ -26,16 +26,10 @@ const COLUMNS = [
     title: "Support",
     links: [
       { label: "Help center", href: "/help" },
-      { label: "Contact us", href: "/contact" },
-      { label: "Terms & privacy", href: "/legal" },
+      { label: "Live chat", href: "/help/chat" },
+      { label: "Contact us", href: "/help#contact" },
     ],
   },
-];
-
-const SOCIALS = [
-  { label: "Instagram", href: "/social/instagram" },
-  { label: "Twitter", href: "/social/twitter" },
-  { label: "TikTok", href: "/social/tiktok" },
 ];
 
 export function SiteFooter() {
@@ -81,17 +75,22 @@ export function SiteFooter() {
         <span className="text-fg-subtle text-[13px]">
           © 2026 Grub Box. All rights reserved.
         </span>
-        <div className="flex gap-4">
-          {SOCIALS.map((social) => (
-            <Link
-              key={social.label}
-              href={social.href}
-              className="text-fg-faint hover:text-primary text-[13px] transition-colors"
-            >
-              {social.label}
-            </Link>
-          ))}
-        </div>
+        {/* Shown only once real accounts are configured — see lib/links. */}
+        {SOCIAL_LINKS.length > 0 && (
+          <div className="flex gap-4">
+            {SOCIAL_LINKS.map((social) => (
+              <a
+                key={social.label}
+                href={social.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-fg-faint hover:text-primary text-[13px] transition-colors"
+              >
+                {social.label}
+              </a>
+            ))}
+          </div>
+        )}
       </div>
     </footer>
   );
