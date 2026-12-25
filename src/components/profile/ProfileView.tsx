@@ -9,7 +9,6 @@ import { ProfileSkeleton } from "@/components/profile/ProfileSkeleton";
 import { useAuth } from "@/lib/auth";
 import { PromotionsDialog } from "@/components/promotions/PromotionsDialog";
 import {
-  PROFILE,
   PROFILE_SETTINGS,
   FREE_DELIVERY_EVERY,
   FREE_DELIVERY_CAVEAT,
@@ -19,7 +18,9 @@ import { Avatar } from "@/components/account/Avatar";
 import { SavedAddressDialog } from "@/components/account/SavedAddressDialog";
 import { PaymentMethodDialog } from "@/components/account/PaymentMethodDialog";
 import { useAddresses, usePayments, useWallet } from "@/lib/account";
+import { COUPONS } from "@/lib/data";
 import { formatNaira } from "@/lib/format";
+import { useOrders } from "@/lib/orders";
 import { cn } from "@/lib/cn";
 
 export function ProfileView() {
@@ -29,13 +30,15 @@ export function ProfileView() {
   const [addressDialog, setAddressDialog] = useState<string | "new" | null>(null);
   const [paymentDialog, setPaymentDialog] = useState<string | "new" | null>(null);
   const {
-    addresses: SAVED_ADDRESSES,
+    addresses,
     defaultId: defaultAddressId,
+    defaultAddress,
     setDefault: setDefaultAddressId,
     hydrated: addressesHydrated,
   } = useAddresses();
-  const { payments: SAVED_PAYMENTS, hydrated: paymentsHydrated } = usePayments();
+  const { payments: cards, hydrated: paymentsHydrated } = usePayments();
   const { balance: walletBalance } = useWallet();
+  const orders = useOrders();
 
   // Hold the layout until the persisted session is readable, so a signed-in
   // visitor never sees the sign-in prompt flash first.
@@ -52,10 +55,7 @@ export function ProfileView() {
     );
   }
 
-  const defaultAddress =
-    SAVED_ADDRESSES.find((address) => address.id === defaultAddressId) ?? null;
-
-  const reward = freeDeliveryProgress(PROFILE.totalOrders);
+  const reward = freeDeliveryProgress(orders.length);
 
   return (
     <>
@@ -99,13 +99,21 @@ export function ProfileView() {
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center gap-2.5">
             <h1 className="font-display text-[28px]">{session.name}</h1>
-            <span className="bg-surface-2 text-accent rounded-full px-3 py-1.25 text-[11.5px] font-extrabold whitespace-nowrap">
-              🏅 {PROFILE.tier}
-            </span>
           </div>
 
           <p className="text-fg-subtle mb-2 text-sm">
-            {session.email} · {PROFILE.phone}
+            {session.email}
+            {" · "}
+            {session.phone ? (
+              session.phone
+            ) : (
+              <Link
+                href="/profile/edit"
+                className="text-primary hover:text-primary-light font-bold transition-colors"
+              >
+                Add a phone number
+              </Link>
+            )}
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -158,7 +166,7 @@ export function ProfileView() {
             </span>
             <div>
               <p className="text-fg text-lg font-extrabold tabular-nums">
-                {PROFILE.totalOrders}
+                {orders.length}
               </p>
               <p className="text-fg-subtle text-xs font-semibold">Total orders</p>
             </div>
@@ -207,7 +215,11 @@ export function ProfileView() {
           </p>
         </div>
 
-        <div className="border-hairline bg-surface flex items-center gap-3.5 rounded-[20px] border-2 px-5 py-4.5">
+        <button
+          type="button"
+          onClick={() => setPromotionsOpen(true)}
+          className="border-hairline bg-surface hover:border-primary flex items-center gap-3.5 rounded-[20px] border-2 px-5 py-4.5 text-left transition-colors duration-150"
+        >
           <span
             aria-hidden="true"
             className="bg-surface-3 flex size-10 flex-none items-center justify-center rounded-xl text-lg"
@@ -216,13 +228,13 @@ export function ProfileView() {
           </span>
           <div>
             <p className="text-fg text-lg font-extrabold tabular-nums">
-              {PROFILE.rewardsAvailable}
+              {COUPONS.length}
             </p>
             <p className="text-fg-subtle text-xs font-semibold">
-              Rewards available
+              Coupons to use at checkout
             </p>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Addresses + payments --------------------------------------------- */}
@@ -239,7 +251,7 @@ export function ProfileView() {
             </button>
           </div>
 
-          {SAVED_ADDRESSES.length === 0 ? (
+          {addresses.length === 0 ? (
             <EmptyState
               variant="address"
               frame="bare"
@@ -254,7 +266,7 @@ export function ProfileView() {
             />
           ) : (
             <ul className="flex flex-col gap-3.5">
-              {SAVED_ADDRESSES.map((address) => {
+              {addresses.map((address) => {
                 const isDefault = address.id === defaultAddressId;
                 return (
                   <li
@@ -327,70 +339,51 @@ export function ProfileView() {
             </button>
           </div>
 
-          {SAVED_PAYMENTS.length === 0 ? (
+          {cards.length === 0 ? (
             <EmptyState
               variant="payment"
               frame="bare"
               as="h3"
-              title="No payment methods"
-              description="Add a card or top up your wallet to check out faster next time."
+              title="No cards saved"
+              description="Add a card to pay at checkout or top up your wallet. Cash on delivery works without one."
               action={
                 <Button size="sm" onClick={() => setPaymentDialog("new")}>
-                  Add a payment method
+                  Add a card
                 </Button>
               }
             />
           ) : (
             <ul className="flex flex-col gap-3.5">
-              {SAVED_PAYMENTS.map((payment) => (
+              {cards.map((card) => (
                 <li
-                  key={payment.id}
+                  key={card.id}
                   className="bg-surface-3 flex items-center gap-3 rounded-2xl p-3.5"
                 >
                   <span
                     aria-hidden="true"
                     className={cn(
                       "relative flex h-7.5 w-11 flex-none items-center justify-center overflow-hidden rounded-md",
-                      payment.badgeClass,
+                      card.badgeClass,
                     )}
                   >
-                    {payment.kind === "card" ? (
-                      <>
-                        <span className="absolute top-1.5 left-1.5 h-1.75 w-2.5 rounded-sm bg-white/50" />
-                        <span className="text-[9px] font-extrabold tracking-wide italic">
-                          {payment.network}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-base">👛</span>
-                    )}
+                    <span className="absolute top-1.5 left-1.5 h-1.75 w-2.5 rounded-sm bg-white/50" />
+                    <span className="text-[9px] font-extrabold tracking-wide italic">
+                      {card.network}
+                    </span>
                   </span>
 
                   <div className="min-w-0 flex-1">
-                    <p className="mb-0.5 text-sm font-extrabold">
-                      {payment.label}
-                    </p>
-                    <p className="text-fg-subtle text-[12.5px]">
-                      {payment.detail}
-                    </p>
+                    <p className="mb-0.5 text-sm font-extrabold">{card.label}</p>
+                    <p className="text-fg-subtle text-[12.5px]">{card.detail}</p>
                   </div>
 
-                  {payment.kind === "wallet" ? (
-                    <Link
-                      href="/profile/wallet/top-up"
-                      className="bg-primary text-canvas flex-none rounded-full px-3.5 py-1.75 text-xs font-extrabold transition-transform duration-150 ease-[var(--ease-out-strong)] active:scale-95"
-                    >
-                      + Top Up
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setPaymentDialog(payment.id)}
-                      className="text-primary hover:text-primary-light flex-none text-[12.5px] font-bold transition-colors"
-                    >
-                      Edit
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPaymentDialog(card.id)}
+                    className="text-primary hover:text-primary-light flex-none text-[12.5px] font-bold transition-colors"
+                  >
+                    Edit
+                  </button>
                 </li>
               ))}
             </ul>

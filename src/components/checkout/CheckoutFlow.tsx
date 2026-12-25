@@ -12,14 +12,15 @@ import { AlertIcon, CheckIcon, PinIcon, RefreshIcon } from "@/components/icons";
 import {
   CHECKOUT_ADDONS,
   COUPONS,
-  DEFAULT_ADDRESS,
   DROPOFF_PRESETS,
-  PAYMENT_METHODS,
   TIP_OPTIONS,
 } from "@/lib/data";
+import { SavedAddressDialog } from "@/components/account/SavedAddressDialog";
+import { PaymentMethodDialog } from "@/components/account/PaymentMethodDialog";
+import { useAddresses, usePayments, useWallet } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { useLocation } from "@/lib/location";
-import { useAuth } from "@/lib/auth";
+import { accountIdOf, useAuth } from "@/lib/auth";
 import { useMinimumOrder } from "@/lib/restaurant-settings";
 import { createOrder, type DeliveryAddress } from "@/lib/orders";
 import { calculateTotals, discountFor } from "@/lib/pricing";
@@ -49,7 +50,14 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
   const [step, setStep] = useState(0);
   const [fulfillment, setFulfillment] = useState<Fulfillment>("delivery");
   const [couponIndex, setCouponIndex] = useState(0);
-  const [paymentIndex, setPaymentIndex] = useState(0);
+  // Null means "whatever is the sensible default right now" — see below.
+  const [addressChoice, setAddressChoice] = useState<string | null>(null);
+  const [paymentChoice, setPaymentChoice] = useState<string | null>(null);
+  const [addressDialogOpen, setAddressDialogOpen] = useState(false);
+  const [cardDialogOpen, setCardDialogOpen] = useState(false);
+  const { addresses, defaultAddress } = useAddresses();
+  const { payments: cards } = usePayments();
+  const { balance: walletBalance, spend: spendWallet } = useWallet();
   const [dropoffIndex, setDropoffIndex] = useState<number | null>(null);
   const [instructions, setInstructions] = useState("");
   const [tipPercent, setTipPercent] = useState(10);
@@ -104,37 +112,106 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
     );
   }
 
+  // Where it can go: the location picked in the header, then the account’s
+  // saved addresses. Nothing is assumed — a new account with no location set
+  // is asked for one rather than handed a demo address.
+  const addressOptions: (DeliveryAddress & { id: string })[] = [
+    ...(detected
+      ? [
+          {
+            id: "location",
+            label:
+              detected.source === "detected"
+                ? `Current location · ${detected.area}`
+                : detected.area,
+            line: detected.line ?? `${detected.area}, ${detected.city}`,
+          },
+        ]
+      : []),
+    ...addresses.map((address) => ({
+      id: address.id,
+      label: address.label,
+      line: address.detail,
+    })),
+  ];
+  // The header location is the most recent choice, so it leads; otherwise
+  // the account’s default address.
+  const chosenAddress =
+    addressOptions.find((option) => option.id === addressChoice) ??
+    addressOptions.find((option) => option.id === "location") ??
+    addressOptions.find((option) => option.id === defaultAddress?.id) ??
+    addressOptions[0] ??
+    null;
   // What the delivery step shows is what the order records, so the order,
   // its tracking page and the rider all read the same address.
-  const deliveryAddress: DeliveryAddress = detected
-    ? {
-        label:
-          detected.source === "detected"
-            ? `Current location · ${detected.area}`
-            : detected.area,
-        line: detected.line ?? `${detected.area}, ${detected.city}`,
-      }
-    : { label: DEFAULT_ADDRESS.label, line: DEFAULT_ADDRESS.line };
+  const deliveryAddress: DeliveryAddress | null = chosenAddress
+    ? { label: chosenAddress.label, line: chosenAddress.line }
+    : null;
+  const needsAddress = fulfillment === "delivery" && !deliveryAddress;
+
+  // The account’s own cards, cash, and the wallet only when it covers the bill.
+  const walletShort = Math.max(0, totals.total - walletBalance);
+  const paymentOptions = [
+    ...cards.map((card) => ({
+      id: card.id,
+      icon: "💳",
+      label: card.label,
+      note: null as string | null,
+      disabled: false,
+    })),
+    {
+      id: "cash",
+      icon: "💵",
+      label: fulfillment === "delivery" ? "Cash on delivery" : "Cash at pickup",
+      note: null,
+      disabled: false,
+    },
+    {
+      id: "wallet",
+      icon: "👛",
+      label: `Grub Box Wallet · ${formatNaira(walletBalance)}`,
+      note:
+        walletShort === 0
+          ? null
+          : walletBalance === 0
+            ? "Top up from your profile to pay with it"
+            : `${formatNaira(walletShort)} short for this order`,
+      disabled: walletShort > 0,
+    },
+  ];
+  // Cash is never disabled, so there’s always something to fall back to.
+  const payment =
+    paymentOptions.find((o) => o.id === paymentChoice && !o.disabled) ??
+    paymentOptions.find((o) => !o.disabled)!;
+
+  // Saved addresses belong to an account, so a guest signs in first.
+  function addAddress() {
+    if (session) setAddressDialogOpen(true);
+    else openAuth("login");
+  }
 
   function placeOrder() {
-    if (!restaurant || belowMinimum) return;
+    if (!restaurant || belowMinimum || needsAddress) return;
     // Orders belong to an account. A guest is asked to sign in here rather
     // than when they open checkout, so building the cart costs them nothing.
     if (!session) {
       openAuth("login");
       return;
     }
+    if (payment.id === "wallet" && !spendWallet(totals.total)) return;
     setPlacing(true);
 
     const order = createOrder({
       customerEmail: session.email,
+      customerId: accountIdOf(session) as string,
       restaurantSlug: restaurant.slug,
       restaurantName: restaurant.name,
       restaurantAddress: restaurant.address,
       lines,
       totals,
       fulfillment,
-      paymentMethodId: PAYMENT_METHODS[paymentIndex].id,
+      paymentMethodId: payment.id,
+      paymentLabel: `${payment.icon} ${payment.id === "wallet" ? "Grub Box Wallet" : payment.label}`,
       couponCode: coupon.code,
       instructions,
       etaMinutes: fulfillment === "delivery" ? 25 : 10,
@@ -346,54 +423,133 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
               {isDelivery ? (
                 <>
                   <div className="mb-6">
-                    <div className="mb-3.5 flex items-center justify-between">
+                    <div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                       <h2 className="text-[15px] font-extrabold">Delivery address</h2>
-                      <button
-                        type="button"
-                        onClick={detectLocation}
-                        disabled={locating}
-                        className="text-primary hover:text-primary-light text-[13px] font-bold transition-colors disabled:cursor-progress"
-                      >
-                        {locating ? "Locating…" : "Use current location"}
-                      </button>
+                      {deliveryAddress && (
+                        <div className="flex gap-4">
+                          <button
+                            type="button"
+                            onClick={detectLocation}
+                            disabled={locating}
+                            className="text-primary hover:text-primary-light text-[13px] font-bold transition-colors disabled:cursor-progress"
+                          >
+                            {locating ? "Locating…" : "Use current location"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={addAddress}
+                            className="text-primary hover:text-primary-light text-[13px] font-bold transition-colors"
+                          >
+                            + Add address
+                          </button>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="border-hairline bg-surface overflow-hidden rounded-[20px] border-2">
-                      {/* Stylised street grid — a real map goes here once the
-                          geocoding provider is wired up. */}
-                      <div className="bg-surface-alt relative h-35">
-                        <svg
-                          viewBox="0 0 400 140"
-                          preserveAspectRatio="none"
-                          className="absolute inset-0 h-full w-full"
-                          aria-hidden="true"
-                        >
-                          <line x1="0" y1="35" x2="400" y2="30" stroke="#26262C" strokeWidth="3" />
-                          <line x1="0" y1="90" x2="400" y2="95" stroke="#26262C" strokeWidth="3" />
-                          <line x1="90" y1="0" x2="80" y2="140" stroke="#26262C" strokeWidth="3" />
-                          <line x1="290" y1="0" x2="300" y2="140" stroke="#26262C" strokeWidth="3" />
-                        </svg>
-                        <span className="text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full">
-                          <PinIcon size={30} />
-                        </span>
-                      </div>
+                    {deliveryAddress ? (
+                      <div className="border-hairline bg-surface overflow-hidden rounded-[20px] border-2">
+                        {/* Stylised street grid — a real map goes here once the
+                            geocoding provider is wired up. */}
+                        <div className="bg-surface-alt relative h-35">
+                          <svg
+                            viewBox="0 0 400 140"
+                            preserveAspectRatio="none"
+                            className="absolute inset-0 h-full w-full"
+                            aria-hidden="true"
+                          >
+                            <line x1="0" y1="35" x2="400" y2="30" stroke="#26262C" strokeWidth="3" />
+                            <line x1="0" y1="90" x2="400" y2="95" stroke="#26262C" strokeWidth="3" />
+                            <line x1="90" y1="0" x2="80" y2="140" stroke="#26262C" strokeWidth="3" />
+                            <line x1="290" y1="0" x2="300" y2="140" stroke="#26262C" strokeWidth="3" />
+                          </svg>
+                          <span className="text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full">
+                            <PinIcon size={30} />
+                          </span>
+                        </div>
 
-                      <div className="flex items-start gap-3.5 p-4.5">
-                        <span className="bg-surface-alt text-primary flex size-10 flex-none items-center justify-center rounded-xl">
-                          <PinIcon size={19} />
-                        </span>
-                        <div>
-                          <p className="mb-0.75 text-[14.5px] font-extrabold">
-                            {deliveryAddress.label}
-                          </p>
-                          {/* Raw coordinates mean nothing to a customer or a
-                              rider, so only the address line is shown. */}
-                          <p className="text-fg-subtle text-[13.5px]">
-                            {deliveryAddress.line}
-                          </p>
+                        <div className="flex items-start gap-3.5 p-4.5">
+                          <span className="bg-surface-alt text-primary flex size-10 flex-none items-center justify-center rounded-xl">
+                            <PinIcon size={19} />
+                          </span>
+                          <div>
+                            <p className="mb-0.75 text-[14.5px] font-extrabold">
+                              {deliveryAddress.label}
+                            </p>
+                            {/* Raw coordinates mean nothing to a customer or a
+                                rider, so only the address line is shown. */}
+                            <p className="text-fg-subtle text-[13.5px]">
+                              {deliveryAddress.line}
+                            </p>
+                          </div>
                         </div>
                       </div>
-                    </div>
+
+                    ) : (
+                      <div
+                        id="address-needed-note"
+                        className="border-hairline bg-surface rounded-[20px] border-2 border-dashed p-5"
+                      >
+                        <p className="text-fg mb-1 text-[14.5px] font-extrabold">
+                          Where should we deliver?
+                        </p>
+                        <p className="text-fg-subtle mb-4 text-[13.5px] leading-relaxed">
+                          Use your current location or add an address. Saved
+                          addresses are ready to pick next time.
+                        </p>
+                        <div className="flex flex-wrap gap-3">
+                          <Button size="sm" onClick={detectLocation} disabled={locating}>
+                            {locating ? "Locating…" : "Use current location"}
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={addAddress}>
+                            Add an address
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {addressOptions.length > 1 && (
+                      <div
+                        role="radiogroup"
+                        aria-label="Deliver to"
+                        className="mt-3 flex flex-col gap-2"
+                      >
+                        {addressOptions.map((option) => {
+                          const selected = option.id === chosenAddress?.id;
+                          return (
+                            <button
+                              key={option.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              onClick={() => setAddressChoice(option.id)}
+                              className={cn(
+                                "flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-colors duration-150",
+                                selected
+                                  ? "border-primary bg-surface-3"
+                                  : "border-hairline bg-surface hover:border-primary",
+                              )}
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="text-fg block text-[13.5px] font-extrabold">
+                                  {option.label}
+                                </span>
+                                <span className="text-fg-subtle block truncate text-[12.5px]">
+                                  {option.line}
+                                </span>
+                              </span>
+                              <span
+                                className={cn(
+                                  "flex size-5 flex-none items-center justify-center rounded-full text-white",
+                                  selected ? "bg-primary" : "bg-hairline",
+                                )}
+                              >
+                                {selected && <CheckIcon size={11} />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {locationError && (
                       <p className="text-danger mt-2 text-xs font-semibold">
@@ -480,47 +636,70 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
                   </div>
                 </div>
               ) : (
-                <div
-                  role="radiogroup"
-                  aria-label="Payment method"
-                  className="mb-7 flex flex-col gap-2.5"
-                >
-                  {PAYMENT_METHODS.map((method, index) => {
-                    const selected = paymentIndex === index;
-                    return (
-                      <button
-                        key={method.id}
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setPaymentIndex(index)}
-                        className={cn(
-                          "flex items-center gap-3.5 rounded-2xl border-2 p-4 text-left",
-                          "transition-colors duration-150",
-                          selected
-                            ? "border-primary bg-surface-3"
-                            : "border-hairline bg-surface hover:border-primary",
-                        )}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="bg-surface-3 flex size-10 flex-none items-center justify-center rounded-xl text-lg"
-                        >
-                          {method.icon}
-                        </span>
-                        <span className="text-fg flex-1 text-[14.5px] font-bold">
-                          {method.label}
-                        </span>
-                        <span
+                <div className="mb-7">
+                  <div
+                    role="radiogroup"
+                    aria-label="Payment method"
+                    className="flex flex-col gap-2.5"
+                  >
+                    {paymentOptions.map((method) => {
+                      const selected = payment.id === method.id;
+                      return (
+                        <button
+                          key={method.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          disabled={method.disabled}
+                          onClick={() => setPaymentChoice(method.id)}
                           className={cn(
-                            "flex size-5 flex-none items-center justify-center rounded-full text-white",
-                            selected ? "bg-primary" : "bg-hairline",
+                            "flex items-center gap-3.5 rounded-2xl border-2 p-4 text-left",
+                            "transition-colors duration-150 disabled:cursor-not-allowed",
+                            selected
+                              ? "border-primary bg-surface-3"
+                              : "border-hairline bg-surface enabled:hover:border-primary",
                           )}
                         >
-                          {selected && <CheckIcon size={11} />}
-                        </span>
-                      </button>
-                    );
-                  })}
+                          <span
+                            aria-hidden="true"
+                            className="bg-surface-3 flex size-10 flex-none items-center justify-center rounded-xl text-lg"
+                          >
+                            {method.icon}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span
+                              className={cn(
+                                "block text-[14.5px] font-bold",
+                                method.disabled ? "text-fg-subtle" : "text-fg",
+                              )}
+                            >
+                              {method.label}
+                            </span>
+                            {method.note && (
+                              <span className="text-fg-subtle block text-[12.5px]">
+                                {method.note}
+                              </span>
+                            )}
+                          </span>
+                          <span
+                            className={cn(
+                              "flex size-5 flex-none items-center justify-center rounded-full text-white",
+                              selected ? "bg-primary" : "bg-hairline",
+                            )}
+                          >
+                            {selected && <CheckIcon size={11} />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCardDialogOpen(true)}
+                    className="text-primary hover:text-primary-light mt-3 text-[13px] font-bold transition-colors"
+                  >
+                    {cards.length === 0 ? "+ Add a card" : "+ Add another card"}
+                  </button>
                 </div>
               )}
 
@@ -615,8 +794,14 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
               <Button
                 size="lg"
                 onClick={() => setStep(step + 1)}
-                disabled={belowMinimum}
-                aria-describedby={belowMinimum ? "minimum-order-note" : undefined}
+                disabled={belowMinimum || (step === 1 && needsAddress)}
+                aria-describedby={
+                  belowMinimum
+                    ? "minimum-order-note"
+                    : step === 1 && needsAddress
+                      ? "address-needed-note"
+                      : undefined
+                }
               >
                 {step === 0 ? "Continue to Delivery" : "Continue to Payment"}
               </Button>
@@ -624,7 +809,7 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
               <Button
                 size="lg"
                 onClick={placeOrder}
-                disabled={placing || belowMinimum}
+                disabled={placing || belowMinimum || needsAddress}
                 aria-describedby={belowMinimum ? "minimum-order-note" : undefined}
               >
                 {placing
@@ -701,6 +886,17 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
           </div>
         </aside>
       </div>
+
+      <SavedAddressDialog
+        editing={addressDialogOpen ? "new" : null}
+        onClose={() => setAddressDialogOpen(false)}
+        onSaved={setAddressChoice}
+      />
+      <PaymentMethodDialog
+        editing={cardDialogOpen ? "new" : null}
+        onClose={() => setCardDialogOpen(false)}
+        onSaved={setPaymentChoice}
+      />
     </>
   );
 }

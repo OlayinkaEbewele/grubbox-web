@@ -17,9 +17,11 @@ interface SavedAddressDialogProps {
   /** Null closes it; a string edits that address; "new" adds one. */
   editing: string | "new" | null;
   onClose: () => void;
+  /** Called with the id of what was saved — lets checkout select it. */
+  onSaved?: (id: string) => void;
 }
 
-export function SavedAddressDialog({ editing, onClose }: SavedAddressDialogProps) {
+export function SavedAddressDialog({ editing, onClose, onSaved }: SavedAddressDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { find, add, update, remove, setDefault, defaultId } = useAddresses();
 
@@ -52,8 +54,14 @@ export function SavedAddressDialog({ editing, onClose }: SavedAddressDialogProps
   function save(event: React.FormEvent) {
     event.preventDefault();
     const draft = { label, type, detail, icon };
-    if (existing) update(existing.id, draft);
-    else add(draft);
+    let id: string;
+    if (existing) {
+      update(existing.id, draft);
+      id = existing.id;
+    } else {
+      id = add(draft);
+    }
+    onSaved?.(id);
     onClose();
   }
 

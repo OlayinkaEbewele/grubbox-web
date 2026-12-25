@@ -49,6 +49,7 @@ export function AuthForm({
   const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
   function submit(event: React.FormEvent) {
@@ -59,7 +60,9 @@ export function AuthForm({
       return;
     }
 
-    signIn({ email, name: mode === "signup" ? name : undefined });
+    signIn(
+      mode === "signup" ? { email, name, phone } : { email },
+    );
     onSignedIn?.();
   }
 
@@ -160,6 +163,8 @@ export function AuthForm({
                 type="tel"
                 placeholder="080 1234 5678"
                 required
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
               />
             </>
           )}

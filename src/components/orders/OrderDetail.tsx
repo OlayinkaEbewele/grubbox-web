@@ -14,8 +14,14 @@ import { useAuth } from "@/lib/auth";
 import { orderProgress, useNow, useOrder, useOrdersHydrated } from "@/lib/orders";
 import { useReviews } from "@/lib/reviews";
 import { formatNaira, pluralize } from "@/lib/format";
-import { PAYMENT_METHODS } from "@/lib/data";
 import { cn } from "@/lib/cn";
+
+/** Orders placed before the label was stored only kept the method id. */
+const LEGACY_PAYMENT_LABELS: Record<string, string> = {
+  card: "💳 Card",
+  cash: "💵 Cash on delivery",
+  wallet: "👛 Grub Box Wallet",
+};
 
 function formatPlacedAt(placedAt: string): string {
   const date = new Date(placedAt);
@@ -75,8 +81,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const isDelivery = order.fulfillment === "delivery";
   const review = reviewFor(order.id);
   const itemCount = order.lines.reduce((sum, line) => sum + line.quantity, 0);
-  const payment =
-    PAYMENT_METHODS.find((m) => m.id === order.paymentMethodId) ?? null;
+  const payment = order.paymentLabel ?? LEGACY_PAYMENT_LABELS[order.paymentMethodId];
 
   const rows: [string, string][] = [
     ["Subtotal", formatNaira(order.totals.subtotal)],
@@ -245,7 +250,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         <div>
           <h2 className="text-fg-subtle mb-1.5 text-xs font-semibold">Paid with</h2>
           <p className="text-fg text-sm font-bold">
-            {payment ? `${payment.icon} ${payment.label}` : order.paymentMethodId}
+            {payment ?? order.paymentMethodId}
           </p>
         </div>
       </section>

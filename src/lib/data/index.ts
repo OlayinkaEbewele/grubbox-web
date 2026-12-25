@@ -1,4 +1,4 @@
-import type { Coupon, MenuItem, PaymentMethod, Restaurant } from "@/lib/types";
+import type { Coupon, MenuItem, Restaurant } from "@/lib/types";
 import { restaurants } from "./restaurants";
 
 /** A dish match, carrying the restaurant it belongs to so it can be linked. */
@@ -123,12 +123,6 @@ export const COUPONS: Coupon[] = [
   { code: "WELCOME5", percent: 5, cap: 1500 },
 ];
 
-export const PAYMENT_METHODS: PaymentMethod[] = [
-  { id: "card", label: "Card ending in 4242", icon: "💳" },
-  { id: "cash", label: "Cash on delivery", icon: "💵" },
-  { id: "wallet", label: "Grub Box Wallet · ₦12,000", icon: "👛" },
-];
-
 export const DROPOFF_PRESETS = [
   { emoji: "🚪", label: "Leave at door", text: "Please leave the order at the door." },
   { emoji: "🔔", label: "Ring bell", text: "Please ring the bell on arrival." },
@@ -154,8 +148,3 @@ export const CHECKOUT_ADDONS = [
 
 export const SERVICE_FEE = 100;
 
-export const DEFAULT_ADDRESS = {
-  label: "Home · Lekki Phase 1",
-  line: "7 Fola Osibo Road, Lekki Phase 1, Lagos",
-  area: "Lekki Phase 1",
-};

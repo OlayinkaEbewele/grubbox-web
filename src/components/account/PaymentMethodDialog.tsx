@@ -12,20 +12,21 @@ interface PaymentMethodDialogProps {
   /** Null closes it; a string edits that card; "new" adds one. */
   editing: string | "new" | null;
   onClose: () => void;
+  /** Called with the id of what was saved — lets checkout select it. */
+  onSaved?: (id: string) => void;
 }
 
 export function PaymentMethodDialog({
   editing,
   onClose,
+  onSaved,
 }: PaymentMethodDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { find, add, update, remove } = usePayments();
 
   const open = editing !== null;
   const isNew = editing === "new";
-  const found = open && !isNew ? find(editing) : null;
-  // The wallet isn't a card and has nothing editable, so it never opens here.
-  const existing = found?.kind === "card" ? found : null;
+  const existing = open && !isNew ? find(editing) : null;
 
   const [label, setLabel] = useState("");
   const [detail, setDetail] = useState("");
@@ -49,8 +50,14 @@ export function PaymentMethodDialog({
   function save(event: React.FormEvent) {
     event.preventDefault();
     const draft = { label, detail, network };
-    if (existing) update(existing.id, draft);
-    else add(draft);
+    let id: string;
+    if (existing) {
+      update(existing.id, draft);
+      id = existing.id;
+    } else {
+      id = add(draft);
+    }
+    onSaved?.(id);
     onClose();
   }
 
