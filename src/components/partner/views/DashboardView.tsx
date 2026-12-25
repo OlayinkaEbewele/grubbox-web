@@ -9,6 +9,7 @@ import {
   allItemsAvailable,
   courierLabel,
   formatCountdown,
+  KITCHEN_BUDGET,
   KITCHEN_STATUS,
   LAST_WEEK_ORDERS,
   PARTNER_PROFILE,
@@ -20,7 +21,8 @@ import {
   type PartnerMenuItem,
   type PartnerOrder,
 } from "@/lib/data/partner";
-import { formatNaira } from "@/lib/format";
+import { formatNaira, formatNairaCompact } from "@/lib/format";
+import { BudgetDonut } from "@/components/charts/BudgetDonut";
 import { cn } from "@/lib/cn";
 
 const BAR_WIDTH = 28;
@@ -377,6 +379,17 @@ export function DashboardView({
             ))}
           </ul>
         </Panel>
+      </div>
+
+      {/* Budget ------------------------------------------------------------- */}
+      {/* data-fill="dark" turns on the donut’s dark-surface contrast;
+          data-stroke="on" gives it an edge like the panels around it. */}
+      <div data-fill="dark" data-stroke="on" className="mb-8">
+        <BudgetDonut
+          title="Kitchen budget"
+          categories={KITCHEN_BUDGET}
+          format={formatNairaCompact}
+        />
       </div>
 
       {/* Recent ------------------------------------------------------------- */}
