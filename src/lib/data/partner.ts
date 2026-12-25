@@ -356,3 +356,16 @@ export function allItemsAvailable(
   const availability = new Map(menu.map((item) => [item.name, item.available]));
   return order.items.every((item) => availability.get(item.name) !== false);
 }
+
+/**
+ * This month's running costs, for the budget donut on the dashboard. Mock,
+ * like the rest of this file. Hues are the donut's own five, which stay
+ * distinct on the dark surface.
+ */
+export const KITCHEN_BUDGET: { name: string; amount: Naira; hue: string }[] = [
+  { name: "Ingredients", amount: 720000, hue: "#3d7bff" },
+  { name: "Staff", amount: 450000, hue: "#c86ff0" },
+  { name: "Rent", amount: 250000, hue: "#ffb224" },
+  { name: "Gas & power", amount: 140000, hue: "#34c759" },
+  { name: "Packaging", amount: 95000, hue: "#38bdf8" },
+];

@@ -23,3 +23,13 @@ export function formatClock(date: Date): string {
 export function pluralize(count: number, singular: string, plural?: string) {
   return count === 1 ? singular : (plural ?? `${singular}s`);
 }
+
+/**
+ * ₦720k, ₦1.66m — for figures that must fit a small space, like the middle
+ * of a donut, where ₦1,655,000 would run over the ring.
+ */
+export function formatNairaCompact(amount: Naira): string {
+  if (amount >= 1_000_000) return `₦${(amount / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}m`;
+  if (amount >= 1_000) return `₦${Math.round(amount / 1_000)}k`;
+  return formatNaira(amount);
+}
