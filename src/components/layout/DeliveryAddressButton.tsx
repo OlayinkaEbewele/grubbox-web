@@ -8,7 +8,7 @@ import { useLocation } from "@/lib/location";
 /** The "Delivery to …" control in the app header. Opens the address picker. */
 export function DeliveryAddressButton() {
   const [open, setOpen] = useState(false);
-  const { detail } = useLocation();
+  const { detail, location } = useLocation();
 
   return (
     <>
@@ -26,7 +26,9 @@ export function DeliveryAddressButton() {
             Delivery to
           </span>
           <span className="text-fg block max-w-45 truncate text-sm font-bold">
-            {detail}
+            {/* No fallback area: checkout asks for an address when none is
+                set, so the header shouldn’t claim one either. */}
+            {location ? detail : "Set your address"}
           </span>
         </span>
 

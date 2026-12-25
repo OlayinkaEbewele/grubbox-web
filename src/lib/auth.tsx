@@ -2,16 +2,23 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { createPersistentStore, useHydrated, useStore } from "@/lib/store";
-import { PROFILE } from "@/lib/data/profile";
 
 const STORAGE_KEY = "grubbox.session.v1";
 
 export interface Session {
+  /**
+   * Stable id for everything stored against the account — addresses, cards,
+   * wallet, orders. Separate from the email so changing the email keeps them.
+   * Sessions saved before it existed fall back to the email.
+   */
+  accountId?: string;
   name: string;
   email: string;
   /** Single letter, used when no avatar has been picked. */
   initial: string;
   phone?: string;
+  /** ISO time the account was created. Missing on older sessions. */
+  joinedAt?: string;
   /** A preset emoji avatar. Null means fall back to the initial. */
   avatar?: string | null;
 }
@@ -37,6 +44,48 @@ const sessionStore = createPersistentStore<Session | null>(
   isSession,
 );
 
+/**
+ * What the browser remembers about each account between sign-ins, so signing
+ * back in restores the name, phone and picture instead of rebuilding them from
+ * the email. Keyed by account id. A backend replaces this with a users table.
+ */
+interface AccountRecord {
+  id: string;
+  /** Normalised — see `normaliseEmail`. */
+  email: string;
+  name: string;
+  phone?: string;
+  avatar?: string | null;
+  createdAt: string;
+}
+
+const ACCOUNTS_KEY = "grubbox.accounts.v1";
+
+const accountsStore = createPersistentStore<Record<string, AccountRecord>>(
+  ACCOUNTS_KEY,
+  {},
+  (value): value is Record<string, AccountRecord> =>
+    typeof value === "object" && value !== null && !Array.isArray(value),
+);
+
+export function normaliseEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/** The id account data is stored under, or null when signed out. */
+export function accountIdOf(session: Session | null): string | null {
+  if (!session) return null;
+  return session.accountId ?? normaliseEmail(session.email);
+}
+
+function newAccountId(): string {
+  return `acct-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function initialOf(name: string): string {
+  return name.charAt(0).toUpperCase() || "G";
+}
+
 /** "adaeze.okafor@email.com" → "Adaeze Okafor". */
 function nameFromEmail(email: string): string {
   const local = email.split("@")[0] ?? "";
@@ -44,7 +93,7 @@ function nameFromEmail(email: string): string {
     .split(/[._-]+/)
     .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1));
-  return words.join(" ") || PROFILE.name;
+  return words.join(" ") || "Grub Box member";
 }
 
 export type AuthMode = "login" | "signup";
@@ -53,6 +102,7 @@ interface SignInInput {
   email: string;
   /** Present on sign-up, where the person told us their name directly. */
   name?: string;
+  phone?: string;
 }
 
 interface AuthContextValue {
@@ -77,13 +127,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const hydrated = useHydrated();
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
 
-  const signIn = useCallback(({ email, name }: SignInInput) => {
-    const resolved = name?.trim() || nameFromEmail(email);
+  const signIn = useCallback(({ email, name, phone }: SignInInput) => {
+    const key = normaliseEmail(email);
+    const existing = Object.values(accountsStore.getSnapshot()).find(
+      (account) => account.email === key,
+    );
+    // A new email is a new, empty account. A known one gets its own details
+    // back; anything typed on sign-up takes precedence.
+    const record: AccountRecord = {
+      id: existing?.id ?? newAccountId(),
+      email: key,
+      name: name?.trim() || existing?.name || nameFromEmail(email),
+      phone: phone?.trim() || existing?.phone,
+      avatar: existing?.avatar ?? null,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    };
+    accountsStore.update((current) => ({ ...current, [record.id]: record }));
     sessionStore.set({
-      name: resolved,
-      email,
-      initial: resolved.charAt(0).toUpperCase() || "G",
-      phone: PROFILE.phone,
+      accountId: record.id,
+      name: record.name,
+      email: email.trim(),
+      initial: initialOf(record.name),
+      phone: record.phone,
+      avatar: record.avatar,
+      joinedAt: record.createdAt,
     });
     setAuthMode(null);
   }, []);
@@ -94,12 +161,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfile = useCallback(
     (patch: Partial<Omit<Session, "initial">>) => {
-      sessionStore.update((current) => {
-        if (!current) return current;
-        const next = { ...current, ...patch };
-        // The avatar letter follows the name rather than being edited directly.
-        return { ...next, initial: next.name.charAt(0).toUpperCase() || "G" };
-      });
+      const current = sessionStore.getSnapshot();
+      if (!current) return;
+      // The avatar letter follows the name rather than being edited directly.
+      const next = { ...current, ...patch };
+      // The id comes from before the edit, so a new email keeps the same data.
+      const id = accountIdOf(current) as string;
+      const session = { ...next, accountId: id, initial: initialOf(next.name) };
+      sessionStore.set(session);
+      accountsStore.update((accounts) => ({
+        ...accounts,
+        [id]: {
+          id,
+          email: normaliseEmail(session.email),
+          name: session.name,
+          phone: session.phone,
+          avatar: session.avatar ?? null,
+          createdAt: accounts[id]?.createdAt ?? new Date().toISOString(),
+        },
+      }));
     },
     [],
   );
@@ -142,4 +222,9 @@ export function useAuth(): AuthContextValue {
     throw new Error("useAuth must be used inside AuthProvider");
   }
   return context;
+}
+
+/** The signed-in account's id, or null. What account-scoped stores key on. */
+export function useAccountId(): string | null {
+  return accountIdOf(useAuth().session);
 }

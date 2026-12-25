@@ -1,11 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { AccountScreen, AccountForm } from "@/components/account/AccountScreen";
 import { Field } from "@/components/ui/Field";
 import { Chip } from "@/components/ui/Chip";
-import { useWallet, TOP_UP_PRESETS } from "@/lib/account";
-import { PAYMENT_METHODS } from "@/lib/data";
+import { usePayments, useWallet, TOP_UP_PRESETS } from "@/lib/account";
 import { formatNaira } from "@/lib/format";
 
 const CRUMBS = [
@@ -16,6 +16,10 @@ const CRUMBS = [
 
 export function WalletTopUpView() {
   const { balance, topUp, hydrated } = useWallet();
+  const { payments: cards } = usePayments();
+  const [cardId, setCardId] = useState<string | null>(null);
+  // Credit has to come from somewhere, so a top-up needs a saved card.
+  const card = cards.find((c) => c.id === cardId) ?? cards[0] ?? null;
   const [amount, setAmount] = useState<number>(TOP_UP_PRESETS[1]);
   const [custom, setCustom] = useState("");
   const [saved, setSaved] = useState(false);
@@ -39,12 +43,16 @@ export function WalletTopUpView() {
 
       <AccountForm
         submitLabel={
-          finalAmount > 0 ? `Top up ${formatNaira(finalAmount)}` : "Choose an amount"
+          !card
+            ? "Add a card to top up"
+            : finalAmount > 0
+              ? `Top up ${formatNaira(finalAmount)}`
+              : "Choose an amount"
         }
         saved={saved}
         onSubmit={(event) => {
           event.preventDefault();
-          if (finalAmount <= 0) return;
+          if (!card || finalAmount <= 0) return;
           topUp(finalAmount);
           setCustom("");
           setSaved(true);
@@ -84,18 +92,46 @@ export function WalletTopUpView() {
         />
 
         <div>
-          <p className="text-fg-muted mb-2 text-[13px] font-bold">Pay with</p>
-          <ul className="flex flex-col gap-2">
-            {PAYMENT_METHODS.filter((m) => m.id !== "wallet").map((method) => (
-              <li
-                key={method.id}
-                className="border-hairline bg-surface-3 flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-sm font-semibold"
+          <p id="top-up-card-label" className="text-fg-muted mb-2 text-[13px] font-bold">
+            Pay with
+          </p>
+          {card ? (
+            <div
+              role="radiogroup"
+              aria-labelledby="top-up-card-label"
+              className="flex flex-col gap-2"
+            >
+              {cards.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={option.id === card.id}
+                  onClick={() => setCardId(option.id)}
+                  className={
+                    "bg-surface-3 flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-sm font-semibold transition-colors duration-150 " +
+                    (option.id === card.id
+                      ? "border-primary"
+                      : "border-hairline hover:border-primary")
+                  }
+                >
+                  <span aria-hidden="true">💳</span>
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="border-hairline bg-surface-3 text-fg-subtle rounded-2xl border-2 border-dashed px-4 py-3 text-[13px] leading-relaxed">
+              You haven&rsquo;t saved a card yet.{" "}
+              <Link
+                href="/profile"
+                className="text-primary hover:text-primary-light font-bold transition-colors"
               >
-                <span aria-hidden="true">{method.icon}</span>
-                {method.label}
-              </li>
-            ))}
-          </ul>
+                Add one on your profile
+              </Link>{" "}
+              to top up.
+            </p>
+          )}
         </div>
 
         <p className="text-fg-subtle text-[12.5px] leading-relaxed">

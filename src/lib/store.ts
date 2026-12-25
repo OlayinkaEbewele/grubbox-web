@@ -109,3 +109,66 @@ export function useHydrated(): boolean {
     () => false,
   );
 }
+
+/**
+ * One persisted value per account, all under a single storage key. Signed out,
+ * or for an account with nothing saved yet, the value is `empty` — so a new
+ * account starts with nothing rather than inheriting whatever the browser
+ * already held.
+ */
+export interface AccountStore<T> {
+  store: PersistentStore<Record<string, unknown>>;
+  empty: T;
+  isValid(value: unknown): value is T;
+}
+
+export function createAccountStore<T>(
+  key: string,
+  empty: T,
+  isValid: (value: unknown) => value is T,
+): AccountStore<T> {
+  const store = createPersistentStore<Record<string, unknown>>(
+    key,
+    {},
+    (value): value is Record<string, unknown> =>
+      typeof value === "object" && value !== null && !Array.isArray(value),
+  );
+  return { store, empty, isValid };
+}
+
+function readAccount<T>(
+  { empty, isValid }: AccountStore<T>,
+  all: Record<string, unknown>,
+  accountId: string | null,
+): T {
+  const value = accountId ? all[accountId] : undefined;
+  return isValid(value) ? value : empty;
+}
+
+export function useAccountValue<T>(
+  accountStore: AccountStore<T>,
+  accountId: string | null,
+): T {
+  return readAccount(accountStore, useStore(accountStore.store), accountId);
+}
+
+/** No-op when signed out: there's no account to write to. */
+export function updateAccountValue<T>(
+  accountStore: AccountStore<T>,
+  accountId: string | null,
+  recipe: (current: T) => T,
+) {
+  if (!accountId) return;
+  accountStore.store.update((all) => ({
+    ...all,
+    [accountId]: recipe(readAccount(accountStore, all, accountId)),
+  }));
+}
+
+/** The current value outside React — for checks inside event handlers. */
+export function readAccountValue<T>(
+  accountStore: AccountStore<T>,
+  accountId: string | null,
+): T {
+  return readAccount(accountStore, accountStore.store.getSnapshot(), accountId);
+}

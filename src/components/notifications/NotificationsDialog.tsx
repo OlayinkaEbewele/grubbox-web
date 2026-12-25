@@ -8,7 +8,12 @@ import {
   useNotifications,
   type NotificationKind,
 } from "@/lib/notifications";
+import { useNow } from "@/lib/orders";
 import { cn } from "@/lib/cn";
+
+function minutesSince(iso: string, now: number): number {
+  return Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000));
+}
 
 const KIND_TINT: Record<NotificationKind, string> = {
   order: "bg-[rgba(201,163,255,0.15)] text-primary",
@@ -34,6 +39,7 @@ export function NotificationsDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { notifications, unreadCount, isRead, markRead, markAllRead } =
     useNotifications();
+  const now = useNow(60_000);
 
   // showModal() brings focus trapping, page inertness and Escape with it.
   useEffect(() => {
@@ -161,9 +167,11 @@ export function NotificationsDialog({
                   <span className="text-fg-subtle block text-[12.5px] leading-relaxed">
                     {notification.body}
                   </span>
-                  <span className="text-fg-subtle mt-1 block text-[11.5px] font-semibold">
-                    {formatAgo(notification.minutesAgo)}
-                  </span>
+                  {notification.at && (
+                    <span className="text-fg-subtle mt-1 block text-[11.5px] font-semibold">
+                      {formatAgo(minutesSince(notification.at, now))}
+                    </span>
+                  )}
                 </span>
               </>
             );

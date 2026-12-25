@@ -1,9 +1,15 @@
 "use client";
 
-import { useCallback } from "react";
-import { createPersistentStore, useHydrated, useStore } from "@/lib/store";
-
-const STORAGE_KEY = "grubbox.notifications.read.v1";
+import { useCallback, useMemo } from "react";
+import { useAccountId, useAuth } from "@/lib/auth";
+import { formatNaira, pluralize } from "@/lib/format";
+import { useOrders, type Order } from "@/lib/orders";
+import {
+  createAccountStore,
+  updateAccountValue,
+  useAccountValue,
+  useHydrated,
+} from "@/lib/store";
 
 export type NotificationKind = "order" | "promo" | "account";
 
@@ -12,51 +18,50 @@ export interface AppNotification {
   kind: NotificationKind;
   title: string;
   body: string;
-  /** Minutes ago, so the list stays plausible without a server clock. */
-  minutesAgo: number;
+  /** ISO time it happened. Missing for a welcome on an older session. */
+  at?: string;
   href?: string;
 }
 
+const WELCOME_ID = "welcome";
+
 /**
- * Placeholder feed. A real one arrives per-user from the server; what's local
- * is only which ids have been read, so the badge survives a reload.
+ * Built from what actually happened on the account: a welcome when it was
+ * created, then one entry per order. The demo feed this replaces told every
+ * new sign-up their rider was 8 minutes away with an order they never placed.
  */
-export const NOTIFICATIONS: AppNotification[] = [
-  {
-    id: "n-1",
-    kind: "order",
-    title: "Your rider is close",
-    body: "Tunde is about 8 minutes away with your Mama Cass Kitchen order.",
-    minutesAgo: 4,
-    href: "/orders",
-  },
-  {
-    id: "n-2",
-    kind: "promo",
-    title: "20% off at Mama Cass Kitchen",
-    body: "Your favourite spot has a discount running until Sunday.",
-    minutesAgo: 90,
-    href: "/restaurants/mama-cass-kitchen",
-  },
-  {
-    id: "n-3",
-    kind: "order",
-    title: "Order delivered",
-    body: "How was it? Rate your order and help other people order well.",
-    minutesAgo: 180,
-    href: "/orders",
-  },
-  {
-    id: "n-4",
-    kind: "account",
-    title: "You're 3 orders from free delivery",
-    body: "Order three more times this month to unlock a month of free delivery.",
-    minutesAgo: 1440,
-    href: "/profile",
-  },
-];
+function buildFeed(
+  orders: Order[],
+  name: string | null,
+  joinedAt: string | undefined,
+): AppNotification[] {
+  const fromOrders = orders.map((order): AppNotification => {
+    const count = order.lines.reduce((sum, line) => sum + line.quantity, 0);
+    return {
+      id: `order-${order.id}`,
+      kind: "order",
+      title: `Order placed with ${order.restaurantName}`,
+      body: `${count} ${pluralize(count, "item")} · ${formatNaira(order.totals.total)}. Open it to follow along.`,
+      at: order.placedAt,
+      href: `/orders/${order.id}/track`,
+    };
+  });
+
+  return [
+    ...fromOrders,
+    {
+      id: WELCOME_ID,
+      kind: "account",
+      title: name ? `Welcome to Grub Box, ${name.split(" ")[0]}` : "Welcome to Grub Box",
+      body: "Order updates and offers will show up here. Start by finding something to eat.",
+      at: joinedAt,
+      href: "/browse",
+    },
+  ];
+}
 
 export function formatAgo(minutes: number): string {
+  if (minutes < 1) return "Just now";
   if (minutes < 60) return `${minutes}m ago`;
   if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
   const days = Math.floor(minutes / 1440);
@@ -71,7 +76,8 @@ function isReadIds(value: unknown): value is ReadIds {
   return Array.isArray(value) && value.every((v) => typeof v === "string");
 }
 
-const readStore = createPersistentStore(STORAGE_KEY, NONE, isReadIds);
+/** Which ids each account has read, so the badge survives a reload. */
+const readStore = createAccountStore("grubbox.notifications.read.v2", NONE, isReadIds);
 
 interface NotificationsValue {
   notifications: AppNotification[];
@@ -83,25 +89,40 @@ interface NotificationsValue {
 }
 
 export function useNotifications(): NotificationsValue {
-  const readIds = useStore(readStore);
+  const accountId = useAccountId();
+  const { session } = useAuth();
+  const orders = useOrders();
+  const readIds = useAccountValue(readStore, accountId);
   const hydrated = useHydrated();
 
-  const markRead = useCallback((id: string) => {
-    readStore.update((current) =>
-      current.includes(id) ? current : [...current, id],
-    );
-  }, []);
+  const name = session?.name ?? null;
+  const joinedAt = session?.joinedAt;
+  const notifications = useMemo(
+    () => (accountId ? buildFeed(orders, name, joinedAt) : []),
+    [accountId, orders, name, joinedAt],
+  );
+
+  const markRead = useCallback(
+    (id: string) => {
+      updateAccountValue(readStore, accountId, (current) =>
+        current.includes(id) ? current : [...current, id],
+      );
+    },
+    [accountId],
+  );
 
   const markAllRead = useCallback(() => {
-    readStore.set(NOTIFICATIONS.map((n) => n.id));
-  }, []);
+    updateAccountValue(readStore, accountId, () =>
+      notifications.map((n) => n.id),
+    );
+  }, [accountId, notifications]);
 
   return {
-    notifications: NOTIFICATIONS,
+    notifications,
     // Before hydration the count is 0, so the badge never flashes a number the
     // server couldn't have known.
     unreadCount: hydrated
-      ? NOTIFICATIONS.filter((n) => !readIds.includes(n.id)).length
+      ? notifications.filter((n) => !readIds.includes(n.id)).length
       : 0,
     hydrated,
     isRead: (id) => readIds.includes(id),

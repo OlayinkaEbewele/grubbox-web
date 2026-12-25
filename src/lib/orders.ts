@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useAuth } from "@/lib/auth";
+import { accountIdOf, normaliseEmail, useAuth } from "@/lib/auth";
 import { createPersistentStore, useHydrated, useStore } from "@/lib/store";
 import type {
   CartLine,
@@ -21,6 +21,8 @@ export interface Order {
   totals: OrderTotals;
   fulfillment: Fulfillment;
   paymentMethodId: string;
+  /** What the customer picked, as they saw it: "💳 Visa ending in 4242". */
+  paymentLabel?: string;
   couponCode: string | null;
   instructions: string;
   /** ISO timestamp of when the order was placed. */
@@ -39,6 +41,11 @@ export interface Order {
    * Orders saved before it existed have none and belong to nobody.
    */
   customerEmail?: string;
+  /**
+   * The account id. Preferred over the email, which the person can change.
+   * Orders from before accounts had ids fall back to matching the email.
+   */
+  customerId?: string;
 }
 
 export interface DeliveryAddress {
@@ -46,10 +53,6 @@ export interface DeliveryAddress {
   label: string;
   /** The line a rider reads: "12 Ajose Adeogun St, Victoria Island". */
   line: string;
-}
-
-function normalise(email: string): string {
-  return email.trim().toLowerCase();
 }
 
 const NO_ORDERS: Order[] = [];
@@ -67,13 +70,17 @@ function generateOrderId(): string {
 }
 
 export function createOrder(
-  draft: Omit<Order, "id" | "placedAt" | "status" | "customerEmail"> & {
+  draft: Omit<
+    Order,
+    "id" | "placedAt" | "status" | "customerEmail" | "customerId"
+  > & {
     customerEmail: string;
+    customerId: string;
   },
 ): Order {
   const order: Order = {
     ...draft,
-    customerEmail: normalise(draft.customerEmail),
+    customerEmail: normaliseEmail(draft.customerEmail),
     id: generateOrderId(),
     placedAt: new Date().toISOString(),
     status: "confirmed",
@@ -90,11 +97,19 @@ export function createOrder(
 export function useOrders(): Order[] {
   const all = useStore(orderStore);
   const { session } = useAuth();
-  const email = session ? normalise(session.email) : null;
+  const accountId = accountIdOf(session);
+  const email = session ? normaliseEmail(session.email) : null;
 
   return useMemo(
-    () => (email ? all.filter((order) => order.customerEmail === email) : NO_ORDERS),
-    [all, email],
+    () =>
+      accountId
+        ? all.filter((order) =>
+            order.customerId
+              ? order.customerId === accountId
+              : order.customerEmail === email,
+          )
+        : NO_ORDERS,
+    [all, accountId, email],
   );
 }
 
