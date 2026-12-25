@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { DishPhoto } from "@/components/restaurant/DishPhoto";
 import { AddButton, QuantityStepper } from "@/components/ui/QuantityStepper";
 import { useCart } from "@/lib/cart";
 import { formatNaira } from "@/lib/format";
@@ -18,7 +18,7 @@ export function MenuItemRow({ item, restaurant }: MenuItemRowProps) {
   return (
     <li className="border-hairline flex items-center gap-4.5 border-b pb-5">
       <div className="relative size-24 flex-none overflow-hidden rounded-[20px]">
-        <Image src={item.image} alt="" fill sizes="96px" className="object-cover" />
+        <DishPhoto src={item.image} sizes="96px" />
       </div>
 
       <div className="min-w-0 flex-1">

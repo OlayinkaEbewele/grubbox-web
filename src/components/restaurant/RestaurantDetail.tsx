@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { CartBar } from "./CartBar";
 import { MenuItemRow } from "./MenuItemRow";
+import { DishPhoto } from "./DishPhoto";
 import { ClockIcon, HeartIcon } from "@/components/icons";
 import { useCart } from "@/lib/cart";
 import { useFavourites } from "@/lib/favourites";
@@ -233,13 +234,7 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
                 className="border-hairline bg-surface w-40 flex-none overflow-hidden rounded-[20px] border-2"
               >
                 <div className="relative h-25">
-                  <Image
-                    src={item.image}
-                    alt=""
-                    fill
-                    sizes="160px"
-                    className="object-cover"
-                  />
+                  <DishPhoto src={item.image} sizes="160px" />
                 </div>
                 <div className="p-3">
                   <h3 className="text-fg mb-1.5 text-[13px] leading-snug font-extrabold">

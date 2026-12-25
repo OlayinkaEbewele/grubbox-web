@@ -3,25 +3,35 @@ import type { MenuItem, MenuSection, Restaurant } from "@/lib/types";
 const UNSPLASH = (id: string, w = 800) =>
   `https://images.unsplash.com/photo-${id}?w=${w}&q=80&auto=format&fit=crop`;
 
+/**
+ * Every photo here was checked by eye against the dishes that use it. A dish
+ * with no matching photo uses `null` and shows a plain tile (DishPhoto) rather
+ * than a stand-in: the old set showed pancakes for amala, spaghetti for fried
+ * plantain and tomato soup for pepper soup.
+ */
 const FOOD = {
-  jollof: UNSPLASH("1604908176997-125f25cc6f3d"),
+  jollof: UNSPLASH("1664993101841-036f189719b6"),
+  jollofSpread: UNSPLASH("1665332195309-9d75071138f0"),
+  friedRice: UNSPLASH("1664334997118-e1c97d438997"),
+  egusi: UNSPLASH("1763048443535-1243379234e2"),
+  efoRiro: UNSPLASH("1604329760661-e71dc83f8f26"),
+  zobo: UNSPLASH("1594136579292-d98588fe6429"),
+  puffPuff: UNSPLASH("1665833613236-7c1d087463b1"),
+  loadedFries: UNSPLASH("1639744210631-209fce3e256c"),
   suya: UNSPLASH("1529193591184-b1d58069ecdd"),
-  bukka: UNSPLASH("1512058564366-18510be2db19"),
   shawarma: UNSPLASH("1529006557810-274b9b2fc783"),
   pizza: UNSPLASH("1513104890138-7c749659a591"),
   salad: UNSPLASH("1512621776951-a57141f2eefd"),
   dessert: UNSPLASH("1551024506-0bccd828d307"),
-  amala: UNSPLASH("1567620905732-2d1ec7ab7445"),
   burger: UNSPLASH("1568901346375-23c9450c58cd"),
-  riceBowl: UNSPLASH("1547592180-85f173990554"),
-  soup: UNSPLASH("1547592166-23ac45744acd"),
-  drink: UNSPLASH("1544145945-f90425340c7e"),
-  plantain: UNSPLASH("1598866594230-a7c12756260f"),
   water: UNSPLASH("1523362628745-0c100150b504"),
 };
 
+/** No verified photo of this dish yet — see FOOD. */
+const NO_PHOTO = null;
+
 /** Compact menu spec — expanded into ids at module load. */
-type ItemSpec = [name: string, description: string, price: number, image: string];
+type ItemSpec = [name: string, description: string, price: number, image: string | null];
 
 function section(
   restaurantSlug: string,
@@ -48,7 +58,7 @@ function pairing(
   i: number,
   name: string,
   price: number,
-  image: string,
+  image: string | null,
 ): MenuItem {
   return {
     id: `${restaurantSlug}-pairing-${i}`,
@@ -67,12 +77,12 @@ const mamaCassMenu: MenuSection[] = [
       3200,
       FOOD.jollof,
     ],
-    ["Fried Rice Combo", "Nigerian fried rice with beef and coleslaw", 3000, FOOD.riceBowl],
+    ["Fried Rice Combo", "Nigerian fried rice with beef and coleslaw", 3000, FOOD.friedRice],
     [
       "Ofada Rice & Sauce",
       "Local rice with spicy ofada sauce and assorted meat",
       3500,
-      FOOD.jollof,
+      NO_PHOTO,
     ],
   ]),
   section("mama-cass-kitchen", 1, "Soups & Swallow", [
@@ -80,37 +90,38 @@ const mamaCassMenu: MenuSection[] = [
       "Egusi Soup & Pounded Yam",
       "Melon seed soup with assorted meat and fish",
       3800,
-      FOOD.soup,
+      FOOD.egusi,
     ],
-    ["Efo Riro & Semo", "Vegetable soup with smoked fish and semovita", 3600, FOOD.amala],
-    ["Pepper Soup", "Spicy goat meat pepper soup, served hot", 2800, FOOD.soup],
+    ["Efo Riro & Semo", "Vegetable soup with smoked fish and semovita", 3600, FOOD.efoRiro],
+    ["Pepper Soup", "Spicy goat meat pepper soup, served hot", 2800, NO_PHOTO],
   ]),
   section("mama-cass-kitchen", 2, "Drinks", [
-    ["Chapman", "Classic Nigerian mocktail, chilled", 1500, FOOD.drink],
-    ["Zobo Drink", "Hibiscus drink with ginger and pineapple", 1000, FOOD.drink],
+    ["Chapman", "Classic Nigerian mocktail, chilled", 1500, NO_PHOTO],
+    ["Zobo Drink", "Hibiscus drink with ginger and pineapple", 1000, FOOD.zobo],
     ["Bottled Water", "50cl chilled water", 300, FOOD.water],
   ]),
 ];
 
 const mamaCassPairings: MenuItem[] = [
-  pairing("mama-cass-kitchen", 0, "Fried Plantain", 800, FOOD.plantain),
-  pairing("mama-cass-kitchen", 1, "Moin Moin", 1000, FOOD.jollof),
-  pairing("mama-cass-kitchen", 2, "Chapman", 1500, FOOD.drink),
-  pairing("mama-cass-kitchen", 3, "Coleslaw", 700, FOOD.salad),
+  pairing("mama-cass-kitchen", 0, "Fried Plantain", 800, NO_PHOTO),
+  pairing("mama-cass-kitchen", 1, "Moin Moin", 1000, NO_PHOTO),
+  pairing("mama-cass-kitchen", 2, "Chapman", 1500, NO_PHOTO),
+  pairing("mama-cass-kitchen", 3, "Coleslaw", 700, NO_PHOTO),
 ];
 
 /** Restaurants without a hand-authored menu get a plausible one so every card
  *  in the listing leads somewhere real. */
-function genericMenu(slug: string, headline: ItemSpec[], image: string): MenuSection[] {
+function genericMenu(slug: string, headline: ItemSpec[]): MenuSection[] {
   return [
     section(slug, 0, "Popular", headline),
     section(slug, 1, "Sides", [
-      ["Fried Plantain", "Sweet ripe plantain, fried golden", 800, FOOD.plantain],
-      ["Coleslaw", "Crisp cabbage and carrot in creamy dressing", 700, FOOD.salad],
-      ["Extra Protein", "Choice of chicken, beef or fish", 1200, image],
+      ["Fried Plantain", "Sweet ripe plantain, fried golden", 800, NO_PHOTO],
+      ["Coleslaw", "Crisp cabbage and carrot in creamy dressing", 700, NO_PHOTO],
+      // Used to borrow the restaurant’s cover — a pizza, at Pizza Yard.
+      ["Extra Protein", "Choice of chicken, beef or fish", 1200, NO_PHOTO],
     ]),
     section(slug, 2, "Drinks", [
-      ["Chapman", "Classic Nigerian mocktail, chilled", 1500, FOOD.drink],
+      ["Chapman", "Classic Nigerian mocktail, chilled", 1500, NO_PHOTO],
       ["Bottled Water", "50cl chilled water", 300, FOOD.water],
     ]),
   ];
@@ -118,9 +129,9 @@ function genericMenu(slug: string, headline: ItemSpec[], image: string): MenuSec
 
 function genericPairings(slug: string): MenuItem[] {
   return [
-    pairing(slug, 0, "Fried Plantain", 800, FOOD.plantain),
-    pairing(slug, 1, "Chapman", 1500, FOOD.drink),
-    pairing(slug, 2, "Coleslaw", 700, FOOD.salad),
+    pairing(slug, 0, "Fried Plantain", 800, NO_PHOTO),
+    pairing(slug, 1, "Chapman", 1500, NO_PHOTO),
+    pairing(slug, 2, "Coleslaw", 700, NO_PHOTO),
     pairing(slug, 3, "Bottled Water", 300, FOOD.water),
   ];
 }
@@ -143,8 +154,8 @@ export const restaurants: Restaurant[] = [
     address: "12 Admiralty Way, Lekki",
     promo: "20% OFF",
     priceLevel: "₦₦",
-    image: FOOD.jollof,
-    cover: FOOD.jollof,
+    image: FOOD.jollofSpread,
+    cover: FOOD.jollofSpread,
     menu: mamaCassMenu,
     pairings: mamaCassPairings,
   },
@@ -173,7 +184,6 @@ export const restaurants: Restaurant[] = [
         ["Chicken Suya", "Grilled chicken skewers, extra peppery", 3000, FOOD.suya],
         ["Ram Suya", "Tender ram cuts grilled over open flame", 3600, FOOD.suya],
       ],
-      FOOD.suya,
     ),
     pairings: genericPairings("suya-republic"),
   },
@@ -193,16 +203,15 @@ export const restaurants: Restaurant[] = [
     pickup: true,
     address: "22 Opebi Road, Ikeja",
     priceLevel: "₦",
-    image: FOOD.bukka,
-    cover: FOOD.bukka,
+    image: FOOD.egusi,
+    cover: FOOD.egusi,
     menu: genericMenu(
       "bukka-hut",
       [
-        ["Amala & Ewedu", "Soft amala with ewedu and gbegiri", 2500, FOOD.amala],
-        ["Eba & Egusi", "Garri swallow with rich egusi soup", 2700, FOOD.soup],
-        ["Ofada & Ayamase", "Ofada rice with designer stew", 3100, FOOD.jollof],
+        ["Amala & Ewedu", "Soft amala with ewedu and gbegiri", 2500, NO_PHOTO],
+        ["Eba & Egusi", "Garri swallow with rich egusi soup", 2700, FOOD.egusi],
+        ["Ofada & Ayamase", "Ofada rice with designer stew", 3100, NO_PHOTO],
       ],
-      FOOD.bukka,
     ),
     pairings: genericPairings("bukka-hut"),
   },
@@ -231,7 +240,6 @@ export const restaurants: Restaurant[] = [
         ["Beef Shawarma", "Spiced beef with pickles and chilli", 3000, FOOD.shawarma],
         ["Double Sausage Shawarma", "Chicken and beef with two sausages", 3600, FOOD.shawarma],
       ],
-      FOOD.shawarma,
     ),
     pairings: genericPairings("shawarma-spot"),
   },
@@ -261,7 +269,6 @@ export const restaurants: Restaurant[] = [
         ["BBQ Chicken", "Smoky barbecue chicken with red onion", 4600, FOOD.pizza],
         ["Suya Pizza", "Yaji-spiced beef, onions, green pepper", 4800, FOOD.pizza],
       ],
-      FOOD.pizza,
     ),
     pairings: genericPairings("pizza-yard"),
   },
@@ -287,10 +294,9 @@ export const restaurants: Restaurant[] = [
       "green-bowl",
       [
         ["Grilled Chicken Bowl", "Quinoa, greens, avocado, grilled chicken", 3100, FOOD.salad],
-        ["Salmon Poke Bowl", "Sushi rice, salmon, edamame, sesame", 4500, FOOD.salad],
+        ["Salmon Poke Bowl", "Sushi rice, salmon, edamame, sesame", 4500, NO_PHOTO],
         ["Vegan Buddha Bowl", "Roast veg, chickpeas, tahini dressing", 2900, FOOD.salad],
       ],
-      FOOD.salad,
     ),
     pairings: genericPairings("green-bowl"),
   },
@@ -315,11 +321,10 @@ export const restaurants: Restaurant[] = [
     menu: genericMenu(
       "sweet-tooth",
       [
-        ["Red Velvet Slice", "Cream cheese frosting, baked fresh daily", 2200, FOOD.dessert],
-        ["Puff Puff (6pc)", "Golden Nigerian doughnuts, lightly sweet", 1200, FOOD.dessert],
-        ["Chin Chin Cup", "Crunchy fried dough, nutmeg spiced", 900, FOOD.dessert],
+        ["Red Velvet Slice", "Cream cheese frosting, baked fresh daily", 2200, NO_PHOTO],
+        ["Puff Puff (6pc)", "Golden Nigerian doughnuts, lightly sweet", 1200, FOOD.puffPuff],
+        ["Chin Chin Cup", "Crunchy fried dough, nutmeg spiced", 900, NO_PHOTO],
       ],
-      FOOD.dessert,
     ),
     pairings: genericPairings("sweet-tooth"),
   },
@@ -339,16 +344,15 @@ export const restaurants: Restaurant[] = [
     pickup: true,
     address: "9 Allen Avenue, Ikeja",
     priceLevel: "₦",
-    image: FOOD.amala,
-    cover: FOOD.amala,
+    image: FOOD.efoRiro,
+    cover: FOOD.efoRiro,
     menu: genericMenu(
       "amala-palace",
       [
-        ["Amala & Gbegiri", "Classic combo with assorted meat", 2900, FOOD.amala],
-        ["Pounded Yam & Egusi", "Smooth pounded yam, rich egusi", 3300, FOOD.soup],
-        ["Semo & Efo Riro", "Semovita with vegetable soup", 3000, FOOD.amala],
+        ["Amala & Gbegiri", "Classic combo with assorted meat", 2900, NO_PHOTO],
+        ["Pounded Yam & Egusi", "Smooth pounded yam, rich egusi", 3300, FOOD.egusi],
+        ["Semo & Efo Riro", "Semovita with vegetable soup", 3000, FOOD.efoRiro],
       ],
-      FOOD.amala,
     ),
     pairings: genericPairings("amala-palace"),
   },
@@ -375,9 +379,8 @@ export const restaurants: Restaurant[] = [
       [
         ["Double Beef Burger", "Two patties, cheddar, house sauce", 3400, FOOD.burger],
         ["Crispy Chicken Burger", "Buttermilk chicken, slaw, pickles", 3100, FOOD.burger],
-        ["Loaded Fries", "Fries with cheese sauce and beef", 2400, FOOD.burger],
+        ["Loaded Fries", "Fries with cheese sauce and beef", 2400, FOOD.loadedFries],
       ],
-      FOOD.burger,
     ),
     pairings: genericPairings("burger-barn"),
   },

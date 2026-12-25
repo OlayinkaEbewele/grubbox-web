@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { AddButton, QuantityStepper } from "@/components/ui/QuantityStepper";
 import { ClockIcon } from "@/components/icons";
+import { DishPhoto } from "@/components/restaurant/DishPhoto";
 import { useCart } from "@/lib/cart";
 import { formatNaira } from "@/lib/format";
 import type { DishHit } from "@/lib/data";
@@ -21,7 +21,7 @@ export function DishCard({ hit }: { hit: DishHit }) {
   return (
     <li className="border-hairline bg-surface relative flex items-center gap-4 rounded-3xl border-2 p-4">
       <div className="relative size-20 flex-none overflow-hidden rounded-2xl">
-        <Image src={item.image} alt="" fill sizes="80px" className="object-cover" />
+        <DishPhoto src={item.image} sizes="80px" />
       </div>
 
       <div className="min-w-0 flex-1">
