@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/ui/Button";
 import { HeroSearch } from "@/components/marketing/HeroSearch";
 import { AppStoreButtons } from "@/components/marketing/AppStoreButtons";
+import { APPS_AVAILABLE } from "@/lib/links";
 import { LocationButton } from "@/components/LocationButton";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -156,10 +157,12 @@ export default async function LandingPage() {
 
           <div className="relative z-10 min-w-[280px] flex-1">
             <h2 className="font-display text-fg mb-4 text-[38px] leading-tight">
-              Get the Grub Box app
+              {APPS_AVAILABLE ? "Get the Grub Box app" : "The Grub Box app is on its way"}
             </h2>
             <p className="text-fg-muted mb-8 max-w-[420px] text-base leading-relaxed">
-              Order faster, track your rider live, and get exclusive app-only deals.
+              {APPS_AVAILABLE
+                ? "Order faster, track your rider live, and get exclusive app-only deals."
+                : "Order faster and track your rider from your pocket. Until it lands, everything works right here on the web."}
             </p>
             <AppStoreButtons />
           </div>

@@ -23,7 +23,11 @@ export default function HelpPage() {
 
         <HelpCentre />
 
-        <section className="shell max-w-page pt-section pb-page-bottom">
+        {/* The footer’s "Contact us" lands here. */}
+        <section
+          id="contact"
+          className="shell max-w-page scroll-mt-6 pt-section pb-page-bottom"
+        >
           <div className="bg-surface-alt border-hairline flex flex-wrap items-center justify-between gap-8 rounded-[28px] border-2 px-12 py-10">
             <div>
               <h2 className="font-display mb-2 text-2xl">Still need help?</h2>
