@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/ui/Button";
 import { HeroSearch } from "@/components/marketing/HeroSearch";
 import { AppStoreButtons } from "@/components/marketing/AppStoreButtons";
+import { AppPreviewSlideshow } from "@/components/marketing/AppPreviewSlideshow";
 import { APPS_AVAILABLE } from "@/lib/links";
 import { LocationButton } from "@/components/LocationButton";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -167,18 +168,8 @@ export default async function LandingPage() {
             <AppStoreButtons />
           </div>
 
-          <div className="relative z-10 flex-none">
-            <div className="bg-surface-2 h-[440px] w-[220px] rounded-[36px] p-3 shadow-[0_24px_50px_-20px_rgba(0,0,0,0.6)]">
-              <div className="relative h-full w-full overflow-hidden rounded-3xl">
-                <Image
-                  src={featured[0].image}
-                  alt="The Grub Box app showing a restaurant menu"
-                  fill
-                  sizes="196px"
-                  className="object-cover"
-                />
-              </div>
-            </div>
+          <div className="relative z-10 mx-auto flex-none sm:mx-0">
+            <AppPreviewSlideshow />
           </div>
         </div>
       </section>
