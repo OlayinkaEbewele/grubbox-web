@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -15,6 +14,7 @@ import {
   DROPOFF_PRESETS,
   TIP_OPTIONS,
 } from "@/lib/data";
+import { DishPhoto } from "@/components/restaurant/DishPhoto";
 import { SavedAddressDialog } from "@/components/account/SavedAddressDialog";
 import { PaymentMethodDialog } from "@/components/account/PaymentMethodDialog";
 import { useAddresses, usePayments, useWallet } from "@/lib/account";
@@ -355,13 +355,7 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
                     className="border-hairline bg-surface flex items-center gap-4 rounded-[20px] border-2 p-4"
                   >
                     <div className="relative size-18 flex-none overflow-hidden rounded-2xl">
-                      <Image
-                        src={line.image}
-                        alt=""
-                        fill
-                        sizes="72px"
-                        className="object-cover"
-                      />
+                      <DishPhoto src={line.image} sizes="72px" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <h2 className="text-fg mb-1 text-[15px] font-extrabold">
@@ -735,7 +729,8 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
                       name: addon.name,
                       description: "",
                       price: addon.price,
-                      image: restaurant.image,
+                      // No photo of its own — not the restaurant’s cover.
+                      image: null,
                     };
                     return (
                       <li

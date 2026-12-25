@@ -9,7 +9,8 @@ export interface MenuItem {
   name: string;
   description: string;
   price: Naira;
-  image: string;
+  /** Null when there’s no photo of this dish — see DishPhoto. */
+  image: string | null;
 }
 
 export interface MenuSection {
@@ -49,7 +50,7 @@ export interface CartLine {
   itemId: string;
   name: string;
   price: Naira;
-  image: string;
+  image: string | null;
   quantity: number;
 }
 
