@@ -62,15 +62,16 @@ export function PartnerSignInForm() {
       </form>
 
       <p className="text-fg-subtle mt-6 text-center text-[12.5px] leading-relaxed">
-        Demo sign-in: any details open the {""}
-        <span className="text-fg-muted font-semibold">Bukka Hut</span> kitchen.
-        Nothing is checked or sent anywhere.
+        Demo sign-in: a restaurant you signed up in this browser opens its own
+        dashboard; any other details open the{" "}
+        <span className="text-fg-muted font-semibold">Bukka Hut</span> demo kitchen.
+        Passwords aren&rsquo;t checked and nothing is sent anywhere.
       </p>
 
       <p className="text-fg-subtle mt-4 text-center text-[13px]">
         Not a partner yet?{" "}
         <Link href="/partner/apply" className="text-primary font-bold">
-          Apply to join
+          Sign up your restaurant
         </Link>
       </p>
     </div>

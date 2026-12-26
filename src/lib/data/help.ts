@@ -75,7 +75,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "restaurants",
     question: "How do I list my restaurant on Grub Box?",
     answer:
-      "Visit the 'For restaurants' page and submit your details. Our partnerships team will reach out within 2 business days to onboard your menu.",
+      "Go to the 'For restaurants' page and sign up your restaurant. Your account is ready straight away: verify your business and add your dishes from the dashboard, then open your kitchen for orders.",
   },
   {
     category: "riders",

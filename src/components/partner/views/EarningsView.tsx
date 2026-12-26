@@ -15,7 +15,14 @@ import { cn } from "@/lib/cn";
 
 const commission = `${Math.round(COMMISSION_RATE * 100)}%`;
 
-export function EarningsView() {
+interface EarningsViewProps {
+  /** Signed up here: no sales, payouts or budget yet. */
+  fresh: boolean;
+  /** Where payouts go, e.g. "GTBank · 0123456789". */
+  payoutLabel: string;
+}
+
+export function EarningsView({ fresh, payoutLabel }: EarningsViewProps) {
   const maxMonth = Math.max(...MONTH_EARNINGS.map(([, value]) => value));
 
   return (
@@ -29,30 +36,48 @@ export function EarningsView() {
         <Panel className="p-5.5">
           <h2 className="text-fg-muted mb-2 text-[12.5px] font-bold">Pending payout</h2>
           <p className="text-2xl font-extrabold tabular-nums">
-            {formatNaira(PARTNER_PROFILE.availableBalance)}
+            {formatNaira(fresh ? 0 : PARTNER_PROFILE.availableBalance)}
           </p>
           <p className="text-fg-subtle mt-1.5 text-[12.5px] font-semibold">
-            Paid {PARTNER_PROFILE.nextPayoutDate} to {PARTNER_PROFILE.bank}
+            {fresh
+              ? `Paid on the 1st · ${payoutLabel}`
+              : `Paid ${PARTNER_PROFILE.nextPayoutDate} to ${PARTNER_PROFILE.bank}`}
           </p>
         </Panel>
 
         <Panel className="p-5.5">
           <h2 className="text-fg-muted mb-2 text-[12.5px] font-bold">Net earnings this month</h2>
           <p className="text-2xl font-extrabold tabular-nums">
-            {formatNaira(PARTNER_PROFILE.earningsThisMonth)}
+            {formatNaira(fresh ? 0 : PARTNER_PROFILE.earningsThisMonth)}
           </p>
           <p className="text-fg-subtle mt-1.5 text-[12.5px] font-semibold">
             After {commission} commission, so far
           </p>
         </Panel>
 
-        <Panel className="flex flex-col justify-center p-5.5">
-          <ButtonLink href="/partner/dashboard/withdraw" className="w-full">
-            Withdraw
-          </ButtonLink>
-        </Panel>
+        {!fresh && (
+          <Panel className="flex flex-col justify-center p-5.5">
+            <ButtonLink href="/partner/dashboard/withdraw" className="w-full">
+              Withdraw
+            </ButtonLink>
+          </Panel>
+        )}
       </div>
 
+      {fresh ? (
+        <Panel className="text-fg-subtle mb-8 p-10 text-center text-[13.5px]">
+          Your monthly earnings and payouts will show here after your first sales.
+        </Panel>
+      ) : (
+        <EarningsHistory maxMonth={maxMonth} />
+      )}
+    </div>
+  );
+}
+
+function EarningsHistory({ maxMonth }: { maxMonth: number }) {
+  return (
+    <>
       <Panel className="mb-8 p-6">
         <h2 className="mb-4.5 text-sm font-extrabold">Monthly earnings</h2>
         <div className="flex h-35 items-end gap-3.5">
@@ -94,7 +119,7 @@ export function EarningsView() {
           ))}
         </ul>
       </Panel>
-    </div>
+    </>
   );
 }
 

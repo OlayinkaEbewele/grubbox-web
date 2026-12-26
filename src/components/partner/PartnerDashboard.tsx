@@ -12,6 +12,7 @@ import { AlertIcon } from "@/components/icons";
 import {
   allItemsAvailable,
   INITIAL_PARTNER_ORDERS,
+  PARTNER_PROFILE,
   type PartnerOrder,
   type RejectReason,
 } from "@/lib/data/partner";
@@ -20,6 +21,7 @@ import {
   useAutoAcceptRules,
   useKitchenStatus,
   usePartnerAuth,
+  usePartnerKyc,
   usePartnerMenu,
   type AutoAcceptRules,
 } from "@/lib/partner";
@@ -58,11 +60,54 @@ interface PartnerDashboardProps {
 }
 
 export function PartnerDashboard({ listing }: PartnerDashboardProps) {
+  const { session, hydrated, accountId, isDemo, account } = usePartnerAuth();
+
+  if (!hydrated || !session || !accountId) {
+    return <PartnerSignedOut pending={!hydrated} />;
+  }
+
+  // Keyed by restaurant, so signing into another one starts its screen,
+  // timers and setup state afresh rather than carrying the last one's over.
+  return (
+    <PartnerWorkspace
+      key={accountId}
+      accountId={accountId}
+      isDemo={isDemo}
+      restaurantName={session.restaurantName}
+      listing={
+        isDemo
+          ? listing
+          : { slug: accountId, name: session.restaurantName, minimumOrder: 0 }
+      }
+      address={isDemo ? PARTNER_PROFILE.address : account?.city ?? ""}
+    />
+  );
+}
+
+interface PartnerWorkspaceProps extends PartnerDashboardProps {
+  accountId: string;
+  /** The ready-made Bukka Hut kitchen, rather than a restaurant signed up here. */
+  isDemo: boolean;
+  restaurantName: string;
+  address: string;
+}
+
+function PartnerWorkspace({
+  accountId,
+  isDemo,
+  restaurantName,
+  listing,
+  address,
+}: PartnerWorkspaceProps) {
   const [view, setView] = useState<PartnerView>("dashboard");
   // The live feed stays in memory: its timers tick every second, so
-  // persisting it would mean writing to storage 60 times a minute.
-  const [orders, setOrders] = useState<PartnerOrder[]>(INITIAL_PARTNER_ORDERS);
-  const { menu, setAvailable: setItemAvailable } = usePartnerMenu();
+  // persisting it would mean writing to storage 60 times a minute. A
+  // restaurant that has just signed up has had no orders.
+  const [orders, setOrders] = useState<PartnerOrder[]>(() =>
+    isDemo ? INITIAL_PARTNER_ORDERS : [],
+  );
+  const { menu, setAvailable: setItemAvailable } = usePartnerMenu(accountId);
+  const kyc = usePartnerKyc(accountId);
   const {
     status: kitchenStatus,
     pausedUntil,
@@ -71,12 +116,11 @@ export function PartnerDashboard({ listing }: PartnerDashboardProps) {
   } = useKitchenStatus();
   const { autoAccept, setAutoAccept } = useAutoAccept();
   const { rules, setRules } = useAutoAcceptRules();
-  const { session, hydrated: authHydrated } = usePartnerAuth();
   // The screen's clock, for anything shown against the time of day.
   const [now, setNow] = useState(() => Date.now());
 
-  const [onboardingOpen, setOnboardingOpen] = useState(true);
-  const [onboardingDone, setOnboardingDone] = useState(false);
+  // Opens by itself until the restaurant is verified, then never again.
+  const [onboardingOpen, setOnboardingOpen] = useState(!kyc.verified);
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
   // One second-hand for the whole screen: countdowns tick (accept-by, prep,
@@ -195,23 +239,22 @@ export function PartnerDashboard({ listing }: PartnerDashboardProps) {
     new Date(now).getHours(),
   );
 
-  const stepsLeft = 4;
-
-  // After every hook, so the gate can never change hook order between renders.
-  if (!authHydrated || !session) {
-    return <PartnerSignedOut pending={!authHydrated} />;
-  }
+  const payout = kyc.kyc.payout;
+  const payoutLabel = payout
+    ? `${payout.bank} · ${payout.accountNumber}`
+    : "No payout account yet";
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       <PartnerSidebar view={view} onSelect={setView} badges={{ orders: pending }} />
 
       <main className="min-w-0 flex-1 px-6 py-6 pb-10 lg:px-10">
-        {!onboardingDone && !bannerDismissed && (
+        {!kyc.verified && !bannerDismissed && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-[rgba(247,200,115,0.3)] bg-[rgba(247,200,115,0.12)] px-5 py-3.5">
             <p className="flex items-center gap-3 text-[13.5px] font-bold">
               <AlertIcon className="text-accent flex-none" />
-              Finish setting up your account — {stepsLeft} steps left
+              Verify your business to start taking orders ·{" "}
+              {kyc.stepsLeft === 1 ? "1 step left" : `${kyc.stepsLeft} steps left`}
             </p>
             <div className="flex flex-none items-center gap-4">
               <button
@@ -253,23 +296,38 @@ export function PartnerDashboard({ listing }: PartnerDashboardProps) {
             onMarkReady={markReady}
             onHandOver={handOver}
             onOpenEarnings={() => setView("earnings")}
+            onOpenMenu={() => setView("menu")}
+            onOpenSetup={() => setOnboardingOpen(true)}
+            restaurantName={restaurantName}
+            fresh={!isDemo}
+            live={kyc.verified}
+            payoutLabel={payoutLabel}
           />
         )}
         {view === "orders" && <OrdersView orders={orders} />}
         {view === "menu" && (
           <MenuView menu={menu} onToggle={setItemAvailable} />
         )}
-        {view === "earnings" && <EarningsView />}
-        {view === "settings" && <SettingsView listing={listing} />}
+        {view === "earnings" && <EarningsView fresh={!isDemo} payoutLabel={payoutLabel} />}
+        {view === "settings" && (
+          <SettingsView
+            listing={listing}
+            restaurantName={restaurantName}
+            address={address}
+            payoutLabel={payout ? payoutLabel : ""}
+          />
+        )}
       </main>
 
       <OnboardingDialog
         open={onboardingOpen}
-        onComplete={() => {
-          setOnboardingOpen(false);
-          setOnboardingDone(true);
-        }}
+        accountId={accountId}
+        restaurantName={restaurantName}
         onDismiss={() => setOnboardingOpen(false)}
+        onFinish={(next) => {
+          setOnboardingOpen(false);
+          setView(next);
+        }}
       />
     </div>
   );

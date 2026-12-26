@@ -42,7 +42,7 @@ export function PartnerSignedOut({ pending }: { pending: boolean }) {
           Partner sign in
         </ButtonLink>
         <ButtonLink href="/partner/apply" variant="outline" size="lg">
-          Apply to join
+          Sign up your restaurant
         </ButtonLink>
       </div>
     </main>

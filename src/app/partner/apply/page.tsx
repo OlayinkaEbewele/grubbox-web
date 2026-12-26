@@ -4,7 +4,7 @@ import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { PartnerApplicationForm } from "@/components/partner/PartnerApplicationForm";
 
 export const metadata = {
-  title: "Apply to become a partner · Grub Box",
+  title: "Sign up your restaurant · Grub Box",
 };
 
 export default function PartnerSignupPage() {
@@ -17,7 +17,7 @@ export default function PartnerSignupPage() {
           trail={[
             { label: "Home", href: "/" },
             { label: "For restaurants", href: "/partner" },
-            { label: "Apply" },
+            { label: "Sign up" },
           ]}
         />
       </div>

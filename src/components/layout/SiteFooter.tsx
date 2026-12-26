@@ -19,6 +19,7 @@ const COLUMNS = [
     title: "Partner",
     links: [
       { label: "For restaurants", href: "/partner" },
+      { label: "Partner sign in", href: "/partner/signin" },
       { label: "Become a rider", href: "/rider" },
     ],
   },

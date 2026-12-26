@@ -4,6 +4,7 @@ import { AppFooter } from "@/components/layout/SiteFooter";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { ButtonLink } from "@/components/ui/Button";
 import { ScooterIcon } from "@/components/icons";
+import { PartnerAccountLink } from "@/components/partner/PartnerAccountLink";
 
 export const metadata = {
   title: "Grow your restaurant with Grub Box",
@@ -58,12 +59,12 @@ const BENEFITS = [
 
 const STEPS = [
   {
-    title: "Apply online",
-    body: "Tell us about your restaurant — takes less than 5 minutes.",
+    title: "Create your account",
+    body: "Sign up your restaurant in a couple of minutes. Your dashboard is ready straight away.",
   },
   {
-    title: "Get onboarded",
-    body: "Our team helps set up your menu, photos, and pricing for free.",
+    title: "Verify and add your menu",
+    body: "Upload your business documents, add payout details, and put your dishes up.",
   },
   {
     title: "Start receiving orders",
@@ -97,11 +98,9 @@ export default function PartnerLandingPage() {
           </p>
           <div className="flex flex-wrap gap-3.5">
             <ButtonLink href="/partner/apply" size="lg">
-              Apply now
+              Sign up your restaurant
             </ButtonLink>
-            <ButtonLink href="#how" variant="outline" size="lg">
-              See how it works
-            </ButtonLink>
+            <PartnerAccountLink variant="hero" />
           </div>
         </div>
 
@@ -195,7 +194,7 @@ export default function PartnerLandingPage() {
             size="lg"
             className="bg-canvas text-fg shadow-none hover:shadow-none active:shadow-none"
           >
-            Apply now
+            Sign up your restaurant
           </ButtonLink>
         </div>
       </section>
