@@ -1,4 +1,4 @@
-import { SiteHeader } from "@/components/layout/SiteHeader";
+import { PartnerAuthHeader } from "@/components/partner/PartnerAuthHeader";
 import { AppFooter } from "@/components/layout/SiteFooter";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { PartnerApplicationForm } from "@/components/partner/PartnerApplicationForm";
@@ -10,7 +10,7 @@ export const metadata = {
 export default function PartnerSignupPage() {
   return (
     <>
-      <SiteHeader showSearch={false} />
+      <PartnerAuthHeader action="signin" />
 
       <div className="mx-auto w-full max-w-focus px-6 pt-page-top">
         <Breadcrumbs
