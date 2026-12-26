@@ -16,6 +16,8 @@ const TABS: { label: string; status: PartnerOrderStatus | null }[] = [
   { label: "All", status: null },
   { label: "New", status: "new" },
   { label: "Preparing", status: "preparing" },
+  { label: "Ready", status: "ready" },
+  { label: "With courier", status: "picked-up" },
   { label: "Delivered", status: "delivered" },
   { label: "Cancelled", status: "cancelled" },
 ];

@@ -154,9 +154,73 @@ export function usePartnerMenu() {
   };
 }
 
+const PAUSE_KEY = "grubbox.partner.paused-until.v1";
+
+/** When a pause ends, as epoch ms. Null when not paused. */
+const pausedUntilStore = createPersistentStore<number | null>(
+  PAUSE_KEY,
+  null,
+  (value): value is number | null => value === null || typeof value === "number",
+);
+
+export const PAUSE_OPTIONS = [15, 30, 60] as const;
+
 export function useKitchenStatus() {
   const status = useStore(statusStore);
-  return { status, setStatus: (next: KitchenStatus) => statusStore.set(next) };
+  const pausedUntil = useStore(pausedUntilStore);
+  const setStatus = useCallback((next: KitchenStatus) => {
+    statusStore.set(next);
+    if (next !== "paused") pausedUntilStore.set(null);
+  }, []);
+  /** Stops new orders for `minutes`, then reopens on its own. */
+  const pauseFor = useCallback((minutes: number) => {
+    pausedUntilStore.set(Date.now() + minutes * 60_000);
+    statusStore.set("paused");
+  }, []);
+  return {
+    status,
+    pausedUntil: status === "paused" ? pausedUntil : null,
+    setStatus,
+    pauseFor,
+  };
+}
+
+const RULES_KEY = "grubbox.partner.autoaccept-rules.v1";
+
+/**
+ * Guardrails on auto-accept: it only says yes while the kitchen has room
+ * and inside the hours the owner trusts it to run unattended.
+ */
+export interface AutoAcceptRules {
+  /** Orders cooking or waiting for pickup at once. */
+  maxConcurrent: number;
+  /** Local hours, 0–24. Auto-accept runs from `startHour` up to `endHour`. */
+  startHour: number;
+  endHour: number;
+}
+
+export const DEFAULT_AUTO_ACCEPT_RULES: AutoAcceptRules = {
+  maxConcurrent: 4,
+  startHour: 10,
+  endHour: 21,
+};
+
+const rulesStore = createPersistentStore<AutoAcceptRules>(
+  RULES_KEY,
+  DEFAULT_AUTO_ACCEPT_RULES,
+  (value): value is AutoAcceptRules =>
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as AutoAcceptRules).maxConcurrent === "number",
+);
+
+export function useAutoAcceptRules() {
+  const rules = useStore(rulesStore);
+  return {
+    rules,
+    setRules: (patch: Partial<AutoAcceptRules>) =>
+      rulesStore.update((current) => ({ ...current, ...patch })),
+  };
 }
 
 export function useAutoAccept() {
