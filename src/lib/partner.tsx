@@ -223,6 +223,15 @@ export function usePartnerAuth(): PartnerAuthValue {
   return context;
 }
 
+/**
+ * The partner session where it may not exist. The site header shows partner
+ * links on any `/partner/...` address, but a mistyped one renders the root
+ * 404 page, outside the `/partner` layout and its provider. Null there.
+ */
+export function useOptionalPartnerAuth(): PartnerAuthValue | null {
+  return useContext(PartnerAuthContext);
+}
+
 /* -------------------------------------------------------------------------
    Kitchen state
 
