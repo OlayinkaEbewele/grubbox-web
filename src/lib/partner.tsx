@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
 import {
   createAccountStore,
   createPersistentStore,
@@ -36,6 +36,24 @@ export interface PartnerSession {
   restaurantName: string;
   email: string;
   initial: string;
+  /**
+   * False when "Keep me signed in" was left unticked: the session then ends
+   * with the browser. Absent on older sessions, which were always kept.
+   */
+  remember?: boolean;
+}
+
+export type SignInResult = { ok: true } | { ok: false; reason: "unknown-email" };
+
+/**
+ * Set without an expiry, so the browser drops it on close and shares it
+ * across tabs — the "until I close the browser" that an unticked
+ * "Keep me signed in" promises. sessionStorage would sign out every new tab.
+ */
+const BROWSER_SESSION_COOKIE = "grubbox_partner_browser_session";
+
+function hasBrowserSessionCookie(): boolean {
+  return document.cookie.split("; ").some((part) => part.startsWith(`${BROWSER_SESSION_COOKIE}=`));
 }
 
 /** A restaurant created through sign-up. Kept in this browser only. */
@@ -95,7 +113,10 @@ interface PartnerAuthValue {
   accountId: string | null;
   isDemo: boolean;
   hydrated: boolean;
-  signIn(email: string): void;
+  /** Opens a restaurant signed up in this browser; fails for any other email. */
+  signIn(email: string, remember: boolean): SignInResult;
+  /** Opens the ready-made Bukka Hut kitchen. */
+  signInDemo(remember: boolean): void;
   /** Creates the restaurant and signs it in. Fails if the email already has one. */
   signUp(details: PartnerSignUp): { ok: true } | { ok: false; reason: "exists" };
   signOut(): void;
@@ -108,17 +129,46 @@ export function PartnerAuthProvider({ children }: { children: React.ReactNode })
   const accounts = useStore(accountsStore);
   const hydrated = useHydrated();
 
-  const signIn = useCallback((email: string) => {
-    // A restaurant created in this browser opens its own kitchen. Anything
-    // else opens the demo: there is no server to check a password against,
-    // and the sign-in screen says so.
-    const account = accountsStore.getSnapshot()[emailKey(email)];
-    partnerSessionStore.set(
-      account
-        ? sessionFor(account)
-        : sessionFor({ id: DEMO_ACCOUNT_ID, restaurantName: PARTNER_PROFILE.name, email }),
-    );
+  // An unticked "Keep me signed in" lasts until the browser closes. The
+  // cookie marking this browser session is gone after a restart, so a
+  // session that relied on it is ended here.
+  useEffect(() => {
+    const current = partnerSessionStore.getSnapshot();
+    if (current?.remember === false && !hasBrowserSessionCookie()) {
+      partnerSessionStore.set(null);
+    }
   }, []);
+
+  const start = useCallback((session: PartnerSession, remember: boolean) => {
+    if (!remember) document.cookie = `${BROWSER_SESSION_COOKIE}=1; path=/; SameSite=Lax`;
+    partnerSessionStore.set({ ...session, remember });
+  }, []);
+
+  const signIn = useCallback(
+    (email: string, remember: boolean): SignInResult => {
+      // There is no server to check a password against, so the email alone
+      // picks the restaurant, and only one signed up in this browser counts.
+      // The demo kitchen has its own button rather than catching every typo.
+      const account = accountsStore.getSnapshot()[emailKey(email)];
+      if (!account) return { ok: false, reason: "unknown-email" };
+      start(sessionFor(account), remember);
+      return { ok: true };
+    },
+    [start],
+  );
+
+  const signInDemo = useCallback(
+    (remember: boolean) =>
+      start(
+        sessionFor({
+          id: DEMO_ACCOUNT_ID,
+          restaurantName: PARTNER_PROFILE.name,
+          email: "demo@bukkahut.com",
+        }),
+        remember,
+      ),
+    [start],
+  );
 
   const signUp = useCallback((details: PartnerSignUp) => {
     const key = emailKey(details.email);
@@ -144,8 +194,18 @@ export function PartnerAuthProvider({ children }: { children: React.ReactNode })
   const account = session && !isDemo ? (accounts[emailKey(session.email)] ?? null) : null;
 
   const value = useMemo(
-    () => ({ session, account, accountId, isDemo, hydrated, signIn, signUp, signOut }),
-    [session, account, accountId, isDemo, hydrated, signIn, signUp, signOut],
+    () => ({
+      session,
+      account,
+      accountId,
+      isDemo,
+      hydrated,
+      signIn,
+      signInDemo,
+      signUp,
+      signOut,
+    }),
+    [session, account, accountId, isDemo, hydrated, signIn, signInDemo, signUp, signOut],
   );
 
   return (
