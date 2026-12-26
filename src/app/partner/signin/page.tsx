@@ -1,17 +1,11 @@
 import { PartnerAuthHeader } from "@/components/partner/PartnerAuthHeader";
 import { PartnerSignInForm } from "@/components/partner/PartnerSignInForm";
-import { IllustrationPanel, type Illustration } from "@/components/partner/IllustrationPanel";
+import { IllustrationPanel } from "@/components/ui/IllustrationPanel";
 import { FoodPattern } from "@/components/marketing/FoodPattern";
 
 export const metadata = {
   title: "Partner sign in · Grub Box",
 };
-
-/**
- * The art for the right-hand panel. Drop the file in /public/illustrations
- * and set it here. Null shows the framed empty slot.
- */
-const ILLUSTRATION: Illustration | null = null;
 
 export default function PartnerSignInPage() {
   return (
@@ -35,7 +29,7 @@ export default function PartnerSignInPage() {
 
         {/* Art side. Hidden below lg: on a phone the form is the whole job. */}
         <IllustrationPanel
-          illustration={ILLUSTRATION}
+          illustration="femaleChef"
           title="Your kitchen, one screen"
           body="Accept orders, mark dishes sold out, and see what you're paid — from the counter or your phone."
           className="hidden lg:flex"

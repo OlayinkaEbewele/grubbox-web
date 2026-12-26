@@ -100,6 +100,7 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
       <main className="mx-auto flex w-full max-w-focus flex-1 flex-col justify-center px-6 py-section">
         <EmptyState
           variant="cart"
+          illustration="orderFood"
           title="Your cart is empty"
           description="Add dishes from a restaurant to get started."
           action={

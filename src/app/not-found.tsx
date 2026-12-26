@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Illustration } from "@/components/ui/Illustration";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { AppFooter } from "@/components/layout/SiteFooter";
 import { ButtonLink } from "@/components/ui/Button";
@@ -13,17 +13,7 @@ export default function NotFound() {
       <SiteHeader />
 
       <main className="mx-auto flex w-full max-w-focus flex-1 flex-col items-center justify-center px-6 pt-page-top pb-page-bottom text-center">
-        {/* unoptimized: the SVG carries its own CSS keyframes, and Next's
-            image pipeline would strip them. Served as-authored instead. */}
-        <Image
-          src="/404-lost-in-space.svg"
-          alt="An astronaut dog drifting through space past a ringed planet and the numbers 4 0 4"
-          width={280}
-          height={280}
-          unoptimized
-          priority
-          className="mb-3 h-auto w-full max-w-70"
-        />
+        <Illustration name="lostInSpace" priority className="mb-6 w-full max-w-72" />
 
         <h1 className="font-display mb-3 text-[clamp(1.75rem,5vw,2.125rem)]">
           This page wandered off the delivery route
