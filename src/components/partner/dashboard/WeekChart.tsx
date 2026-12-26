@@ -18,7 +18,21 @@ const PLOT_HEIGHT = 180;
  * labelled "so far": it's still trading, and a full bar would read as a
  * collapse.
  */
-export function WeekChart() {
+export function WeekChart({ empty = false }: { empty?: boolean }) {
+  if (empty) {
+    return (
+      <Panel className="flex flex-col p-6">
+        <h2 className="mb-1 text-sm font-extrabold">Orders this week</h2>
+        <p className="text-fg-subtle flex flex-1 items-center justify-center py-10 text-center text-[13px]">
+          Your orders per day will chart here, against the week before.
+        </p>
+      </Panel>
+    );
+  }
+  return <WeekChartFilled />;
+}
+
+function WeekChartFilled() {
   const { orders, ordersChange, comparedSpan } = weekSummary();
   const max = Math.max(...WEEK_ORDERS, ...LAST_WEEK_ORDERS);
   const height = (value: number) => Math.round((value / max) * PLOT_HEIGHT);

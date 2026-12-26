@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 interface SoldOutPanelProps {
   menu: PartnerMenuItem[];
   onAvailabilityChange: (id: string, available: boolean) => void;
+  onOpenMenu: () => void;
 }
 
 /**
@@ -17,10 +18,31 @@ interface SoldOutPanelProps {
  * It reads and writes the menu itself, so this panel, the stock KPI and the
  * Menu screen always agree. It used to show a fixed four.
  */
-export function SoldOutPanel({ menu, onAvailabilityChange }: SoldOutPanelProps) {
+export function SoldOutPanel({ menu, onAvailabilityChange, onOpenMenu }: SoldOutPanelProps) {
   const [query, setQuery] = useState("");
   const [section, setSection] = useState<string | null>(null);
   const searchId = useId();
+
+  if (menu.length === 0) {
+    return (
+      <Panel className="flex flex-col p-6">
+        <h2 className="mb-1 text-sm font-extrabold">Sold out today</h2>
+        <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+          <p className="text-fg-subtle mb-4 max-w-64 text-[13px] leading-relaxed">
+            No dishes yet. Once your menu is up, you can mark dishes sold out
+            here in one tap.
+          </p>
+          <button
+            type="button"
+            onClick={onOpenMenu}
+            className="bg-surface-3 border-hairline text-fg rounded-full border-2 px-4 py-2 text-[12.5px] font-extrabold transition-transform duration-150 ease-[var(--ease-out-strong)] active:scale-97"
+          >
+            Add your dishes
+          </button>
+        </div>
+      </Panel>
+    );
+  }
 
   const sections = MENU_SECTIONS.filter((name) => menu.some((item) => item.section === name));
   const needle = query.trim().toLowerCase();

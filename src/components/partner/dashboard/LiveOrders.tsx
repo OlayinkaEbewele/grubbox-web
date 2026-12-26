@@ -51,6 +51,8 @@ interface LiveOrdersProps {
   onReject: (id: string, reason: RejectReason) => void;
   onMarkReady: (id: string) => void;
   onHandOver: (id: string) => void;
+  /** Replaces the empty message, e.g. before the kitchen can take orders. */
+  emptyText?: string;
 }
 
 export function LiveOrders({
@@ -65,6 +67,7 @@ export function LiveOrders({
   onReject,
   onMarkReady,
   onHandOver,
+  emptyText = "No live orders right now. New ones appear here first.",
 }: LiveOrdersProps) {
   const live = orders
     .filter((o) => o.status === "new" || o.status === "preparing" || o.status === "ready")
@@ -120,7 +123,7 @@ export function LiveOrders({
 
         {live.length === 0 && (
           <li className="bg-surface-alt border-hairline text-fg-subtle rounded-[18px] border-2 p-8 text-center text-[13.5px]">
-            No live orders right now. New ones appear here first.
+            {emptyText}
           </li>
         )}
       </ul>

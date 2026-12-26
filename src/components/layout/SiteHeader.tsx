@@ -11,6 +11,7 @@ import { useNotifications } from "@/lib/notifications";
 import { useCart } from "@/lib/cart";
 import { useAuth } from "@/lib/auth";
 import { Avatar } from "@/components/account/Avatar";
+import { PartnerAccountLink } from "@/components/partner/PartnerAccountLink";
 import { cn } from "@/lib/cn";
 
 const LINKS = [
@@ -55,6 +56,8 @@ export function SiteHeader({
   const { count, hydrated } = useCart();
   const { session, hydrated: authHydrated, openAuth } = useAuth();
   const { unreadCount } = useNotifications();
+  // The restaurant pages: here the account slot is the kitchen's, not a diner's.
+  const onPartnerPages = pathname === "/partner" || pathname.startsWith("/partner/");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   // Phones get a search icon instead of an inline box: squeezed between the
   // logo and four icon buttons the box shrank to a 40px circle and still
@@ -213,7 +216,9 @@ export function SiteHeader({
 
           {/* Held blank until the persisted session is readable, so the
               header doesn't flash "Sign in" at someone who already is. */}
-          {!authHydrated ? (
+          {onPartnerPages ? (
+            pathname !== "/partner/signin" && <PartnerAccountLink />
+          ) : !authHydrated ? (
             <span className="size-9.5" />
           ) : session ? (
             <Link

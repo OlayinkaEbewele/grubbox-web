@@ -45,6 +45,14 @@ interface DashboardViewProps {
   onMarkReady: (id: string) => void;
   onHandOver: (id: string) => void;
   onOpenEarnings: () => void;
+  onOpenMenu: () => void;
+  onOpenSetup: () => void;
+  restaurantName: string;
+  /** Signed up here, so no history yet: every figure starts empty. */
+  fresh: boolean;
+  /** Verified, so the kitchen can take orders. */
+  live: boolean;
+  payoutLabel: string;
 }
 
 /**
@@ -76,6 +84,12 @@ export function DashboardView({
   onMarkReady,
   onHandOver,
   onOpenEarnings,
+  onOpenMenu,
+  onOpenSetup,
+  restaurantName,
+  fresh,
+  live,
+  payoutLabel,
 }: DashboardViewProps) {
   const week = weekSummary();
   const onSale = menu.filter((item) => item.available).length;
@@ -84,24 +98,51 @@ export function DashboardView({
     PARTNER_PROFILE.avgPrepMinutes <= PARTNER_PROFILE.prepTargetMinutes ? "good" : "bad";
   const onTimeTone =
     PARTNER_PROFILE.onTimeRate >= 0.9 ? "good" : PARTNER_PROFILE.onTimeRate >= 0.8 ? "warn" : "bad";
+  const recent = orders.filter(
+    (order) =>
+      order.status === "picked-up" ||
+      order.status === "delivered" ||
+      order.status === "cancelled",
+  );
+
+  const liveEmptyText = !live
+    ? "Orders appear here once your business is verified."
+    : menu.length === 0
+      ? "Add dishes to your menu so customers have something to order."
+      : undefined;
 
   return (
     <div>
       {/* 1 · Status ------------------------------------------------------- */}
       <div className="relative mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display mb-1 text-[28px]">{PARTNER_PROFILE.name}</h1>
+          <h1 className="font-display mb-1 text-[28px]">{restaurantName}</h1>
           <p className="text-fg-muted text-sm">
-            Live service · open {PARTNER_PROFILE.opens} – {PARTNER_PROFILE.closes}
+            {!fresh
+              ? `Live service · open ${PARTNER_PROFILE.opens} – ${PARTNER_PROFILE.closes}`
+              : live
+                ? "Verified · ready when your menu is"
+                : "Not taking orders yet"}
           </p>
         </div>
-        <KitchenStatusMenu
-          status={kitchenStatus}
-          pausedUntil={pausedUntil}
-          now={now}
-          onStatusChange={onKitchenStatusChange}
-          onPause={onPause}
-        />
+        {live ? (
+          <KitchenStatusMenu
+            status={kitchenStatus}
+            pausedUntil={pausedUntil}
+            now={now}
+            onStatusChange={onKitchenStatusChange}
+            onPause={onPause}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenSetup}
+            className="text-accent flex items-center gap-2.5 rounded-full bg-[rgba(247,200,115,0.15)] px-4 py-2.25 text-[13px] font-extrabold"
+          >
+            <span className="bg-accent size-2 rounded-full" />
+            Not live · finish verification
+          </button>
+        )}
       </div>
 
       {/* 2 · Live orders --------------------------------------------------- */}
@@ -117,74 +158,131 @@ export function DashboardView({
         onReject={onReject}
         onMarkReady={onMarkReady}
         onHandOver={onHandOver}
+        emptyText={liveEmptyText}
       />
 
       {/* 3 · Kitchen health ------------------------------------------------- */}
       <SectionTitle id="kitchen-health" title="Kitchen health" note="How service is going" />
       <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
-        <StatCard
-          label="Avg prep time · today"
-          value={`${PARTNER_PROFILE.avgPrepMinutes} min`}
-          tone={prepTone}
-          caption={`Target ${PARTNER_PROFILE.prepTargetMinutes} min, accept to handover`}
-        />
-        <StatCard
-          label="On time · last 7 days"
-          value={`${Math.round(PARTNER_PROFILE.onTimeRate * 100)}%`}
-          tone={onTimeTone}
-          caption="Handed over within the prep window"
-        />
-        <StatCard
-          label="Rating"
-          value={`${PARTNER_PROFILE.rating} ★`}
-          caption={`From ${PARTNER_PROFILE.reviews} reviews`}
-        />
-        <StatCard
-          label="Menu · today"
-          value={`${onSale} of ${menu.length}`}
-          tone={soldOut > 0 ? "warn" : "good"}
-          caption={
-            soldOut === 0
-              ? "Every dish on sale"
-              : `${soldOut} sold out — see Sold out today`
-          }
-        />
+        {fresh ? (
+          <>
+            <StatCard
+              label="Avg prep time"
+              value="—"
+              caption="Shows after your first orders"
+            />
+            <StatCard
+              label="On time"
+              value="—"
+              caption="Shows after your first orders"
+            />
+            <StatCard label="Rating" value="New" caption="No reviews yet" />
+          </>
+        ) : (
+          <>
+            <StatCard
+              label="Avg prep time · today"
+              value={`${PARTNER_PROFILE.avgPrepMinutes} min`}
+              tone={prepTone}
+              caption={`Target ${PARTNER_PROFILE.prepTargetMinutes} min, accept to handover`}
+            />
+            <StatCard
+              label="On time · last 7 days"
+              value={`${Math.round(PARTNER_PROFILE.onTimeRate * 100)}%`}
+              tone={onTimeTone}
+              caption="Handed over within the prep window"
+            />
+            <StatCard
+              label="Rating"
+              value={`${PARTNER_PROFILE.rating} ★`}
+              caption={`From ${PARTNER_PROFILE.reviews} reviews`}
+            />
+          </>
+        )}
+        {menu.length === 0 ? (
+          <StatCard
+            label="Menu"
+            value="0 dishes"
+            caption={
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                className="text-primary hover:text-primary-light font-extrabold transition-colors"
+              >
+                Add your dishes →
+              </button>
+            }
+          />
+        ) : (
+          <StatCard
+            label="Menu · today"
+            value={`${onSale} of ${menu.length}`}
+            tone={soldOut > 0 ? "warn" : "good"}
+            caption={
+              soldOut === 0
+                ? "Every dish on sale"
+                : `${soldOut} sold out — see Sold out today`
+            }
+          />
+        )}
       </div>
 
       {/* 4 · Stock + orders this week --------------------------------------- */}
       <div className="mb-8 grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1.3fr]">
-        <SoldOutPanel menu={menu} onAvailabilityChange={onAvailabilityChange} />
-        <WeekChart />
+        <SoldOutPanel
+          menu={menu}
+          onAvailabilityChange={onAvailabilityChange}
+          onOpenMenu={onOpenMenu}
+        />
+        <WeekChart empty={fresh} />
       </div>
 
       {/* 5 · Money ----------------------------------------------------------- */}
       <SectionTitle
         id="week-money"
         title="This week's money"
-        note={`Mon – today. Today is still trading, so these grow until close.`}
+        note={
+          fresh
+            ? "Fills in as orders come in."
+            : "Mon – today. Today is still trading, so these grow until close."
+        }
       />
       <div className="mb-8 grid gap-5 md:grid-cols-3">
-        <StatCard
-          label="Gross sales"
-          value={formatNaira(week.gross)}
-          delta={{ percent: week.grossChange, against: `${week.comparedSpan} last week` }}
-          caption="What customers paid for food"
-        >
-          <DailyTrend />
-        </StatCard>
-        <StatCard
-          label="Your net earnings"
-          value={formatNaira(week.net)}
-          caption={`After Grub Box's ${Math.round(COMMISSION_RATE * 100)}% commission (${formatNaira(week.commission)})`}
-        />
+        {fresh ? (
+          <>
+            <StatCard label="Gross sales" value={formatNaira(0)} caption="No sales yet" />
+            <StatCard
+              label="Your net earnings"
+              value={formatNaira(0)}
+              caption={`After Grub Box's ${Math.round(COMMISSION_RATE * 100)}% commission`}
+            />
+          </>
+        ) : (
+          <>
+            <StatCard
+              label="Gross sales"
+              value={formatNaira(week.gross)}
+              delta={{ percent: week.grossChange, against: `${week.comparedSpan} last week` }}
+              caption="What customers paid for food"
+            >
+              <DailyTrend />
+            </StatCard>
+            <StatCard
+              label="Your net earnings"
+              value={formatNaira(week.net)}
+              caption={`After Grub Box's ${Math.round(COMMISSION_RATE * 100)}% commission (${formatNaira(week.commission)})`}
+            />
+          </>
+        )}
         <Panel className="flex flex-col p-5.5">
           <h3 className="text-fg-muted mb-2 text-[12.5px] font-bold">Next payout</h3>
           <p className="text-[26px] leading-tight font-extrabold">
-            {PARTNER_PROFILE.nextPayoutDate}
+            {fresh ? "—" : PARTNER_PROFILE.nextPayoutDate}
           </p>
           <p className="text-fg-subtle mt-1.5 text-[12.5px] leading-snug font-semibold">
-            {formatNaira(PARTNER_PROFILE.availableBalance)} settled and waiting · to{" "}
-            {PARTNER_PROFILE.bank}
+            {fresh
+              ? `Paid on the 1st, once you have sales · ${payoutLabel}`
+              : `${formatNaira(PARTNER_PROFILE.availableBalance)} settled and waiting · to ${PARTNER_PROFILE.bank}`}
           </p>
           <button
             type="button"
@@ -197,7 +295,7 @@ export function DashboardView({
       </div>
 
       {/* 6 · Recent ---------------------------------------------------------- */}
-      <RecentOrders orders={orders} />
+      <RecentOrders orders={recent} />
     </div>
   );
 }
@@ -258,19 +356,19 @@ function DailyTrend() {
   );
 }
 
-function RecentOrders({ orders }: { orders: PartnerOrder[] }) {
+/** Finished orders: handed over, delivered or cancelled. */
+function RecentOrders({ orders: recent }: { orders: PartnerOrder[] }) {
   const [expanded, setExpanded] = useState<string | null>(null);
-  const recent = orders.filter(
-    (order) =>
-      order.status === "picked-up" ||
-      order.status === "delivered" ||
-      order.status === "cancelled",
-  );
 
   return (
     <>
       <h2 className="mb-4 text-[17px] font-extrabold">Recent orders</h2>
       <Panel className="overflow-hidden">
+        {recent.length === 0 && (
+          <p className="text-fg-subtle p-8 text-center text-[13.5px]">
+            Finished orders will be listed here.
+          </p>
+        )}
         <ul>
           {recent.map((order) => {
             const isOpen = expanded === order.id;

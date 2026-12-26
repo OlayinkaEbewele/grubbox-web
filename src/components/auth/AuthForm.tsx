@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ChevronLeftIcon } from "@/components/icons";
@@ -45,7 +46,7 @@ export function AuthForm({
   onSignedIn,
   titleId,
 }: AuthFormProps) {
-  const { signIn } = useAuth();
+  const { signIn, closeAuth } = useAuth();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -247,6 +248,18 @@ export function AuthForm({
           </svg>
         </SocialButton>
       </div>
+
+      {/* Restaurant owners land here from the header's "Sign in" too. */}
+      <p className="text-fg-muted mt-5 text-center text-[13px]">
+        Run a restaurant?{" "}
+        <Link
+          href="/partner/signin"
+          onClick={closeAuth}
+          className="text-primary hover:text-primary-light font-bold"
+        >
+          Partner sign in
+        </Link>
+      </p>
 
       {/* The original form said plainly that auth wasn't connected. It still
           isn't — this keeps a session in this browser only, and saying so is

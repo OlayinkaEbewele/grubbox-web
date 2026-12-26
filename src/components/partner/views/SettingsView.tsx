@@ -12,6 +12,10 @@ import type { Restaurant } from "@/lib/types";
 
 interface SettingsViewProps {
   listing: Pick<Restaurant, "slug" | "minimumOrder">;
+  restaurantName: string;
+  address: string;
+  /** Empty when no payout account has been added yet. */
+  payoutLabel: string;
 }
 
 /** "₦2,000", "2000" or "2,000" → 2000. Null when it isn't a whole amount. */
@@ -20,7 +24,12 @@ function parseNaira(input: string): number | null {
   return /^\d+$/.test(digits) ? Number(digits) : null;
 }
 
-export function SettingsView({ listing }: SettingsViewProps) {
+export function SettingsView({
+  listing,
+  restaurantName,
+  address,
+  payoutLabel,
+}: SettingsViewProps) {
   const [saved, setSaved] = useState(false);
   const { minimumOrder, setMinimumOrder } = useRestaurantSettings(listing);
   const [minimumInput, setMinimumInput] = useState(String(minimumOrder));
@@ -58,12 +67,12 @@ export function SettingsView({ listing }: SettingsViewProps) {
         <Field
           label="Restaurant name"
           name="name"
-          defaultValue={PARTNER_PROFILE.name}
+          defaultValue={restaurantName}
         />
         <Field
           label="Address"
           name="address"
-          defaultValue={PARTNER_PROFILE.address}
+          defaultValue={address}
         />
 
         <div className="flex gap-3.5">
@@ -126,7 +135,8 @@ export function SettingsView({ listing }: SettingsViewProps) {
         <Field
           label="Payout bank account"
           name="bank"
-          defaultValue={PARTNER_PROFILE.bank}
+          defaultValue={payoutLabel}
+          placeholder="Added during verification"
         />
 
         <div className="mt-1.5 flex items-center gap-4">
