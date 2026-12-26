@@ -24,9 +24,11 @@ export type PartnerView = (typeof PARTNER_VIEWS)[number]["id"];
 interface PartnerSidebarProps {
   view: PartnerView;
   onSelect: (view: PartnerView) => void;
+  /** Counts that need attention, e.g. orders waiting to be accepted. */
+  badges?: Partial<Record<PartnerView, number>>;
 }
 
-export function PartnerSidebar({ view, onSelect }: PartnerSidebarProps) {
+export function PartnerSidebar({ view, onSelect, badges = {} }: PartnerSidebarProps) {
   return (
     <aside className="bg-surface-alt border-hairline flex flex-col gap-1 border-b p-4 lg:w-60 lg:flex-none lg:border-r lg:border-b-0 lg:px-4.5 lg:py-6">
       <div className="mb-2 px-2 lg:mb-8">
@@ -40,6 +42,7 @@ export function PartnerSidebar({ view, onSelect }: PartnerSidebarProps) {
       >
         {PARTNER_VIEWS.map(({ id, label, Icon }) => {
           const active = view === id;
+          const badge = badges[id] ?? 0;
           return (
             <button
               key={id}
@@ -56,6 +59,14 @@ export function PartnerSidebar({ view, onSelect }: PartnerSidebarProps) {
             >
               <Icon />
               {label}
+              {badge > 0 && (
+                <span
+                  aria-label={`${badge} waiting`}
+                  className="bg-primary text-canvas ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold tabular-nums"
+                >
+                  {badge}
+                </span>
+              )}
             </button>
           );
         })}

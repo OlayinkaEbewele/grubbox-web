@@ -12,14 +12,16 @@ import { AlertIcon } from "@/components/icons";
 import {
   allItemsAvailable,
   INITIAL_PARTNER_ORDERS,
-  QUICK_86_IDS,
   type PartnerOrder,
+  type RejectReason,
 } from "@/lib/data/partner";
 import {
   useAutoAccept,
+  useAutoAcceptRules,
   useKitchenStatus,
   usePartnerAuth,
   usePartnerMenu,
+  type AutoAcceptRules,
 } from "@/lib/partner";
 import { PartnerSignedOut } from "./PartnerSignedOut";
 import type { Restaurant } from "@/lib/types";
@@ -29,6 +31,27 @@ const AUTO_ACCEPT_DELAY = 2;
 /** Prep window granted when an order is accepted. */
 const PREP_WINDOW = 900;
 
+/** Cooking, or cooked and waiting — what counts against the kitchen's limit. */
+const inKitchen = (order: PartnerOrder) =>
+  order.status === "preparing" || order.status === "ready";
+
+const hourLabel = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
+
+/**
+ * Why auto-accept won't take the next order, or null if it will. The timer
+ * that does the accepting and the line that explains it both use this, so
+ * what the owner reads is what the kitchen does.
+ */
+function holdReason(cooking: number, rules: AutoAcceptRules, hour: number): string | null {
+  if (hour < rules.startHour || hour >= rules.endHour) {
+    return `Outside your auto-accept hours (${hourLabel(rules.startHour)}–${hourLabel(rules.endHour)})`;
+  }
+  if (cooking >= rules.maxConcurrent) {
+    return `${cooking} orders already in the kitchen — your limit is ${rules.maxConcurrent}`;
+  }
+  return null;
+}
+
 interface PartnerDashboardProps {
   /** The kitchen's customer listing — the defaults its settings start from. */
   listing: Pick<Restaurant, "slug" | "name" | "minimumOrder">;
@@ -36,90 +59,141 @@ interface PartnerDashboardProps {
 
 export function PartnerDashboard({ listing }: PartnerDashboardProps) {
   const [view, setView] = useState<PartnerView>("dashboard");
-  // The live feed stays in memory: its prep timers tick every second, so
+  // The live feed stays in memory: its timers tick every second, so
   // persisting it would mean writing to storage 60 times a minute.
   const [orders, setOrders] = useState<PartnerOrder[]>(INITIAL_PARTNER_ORDERS);
   const { menu, setAvailable: setItemAvailable } = usePartnerMenu();
-  const { status: kitchenStatus, setStatus: setKitchenStatus } = useKitchenStatus();
+  const {
+    status: kitchenStatus,
+    pausedUntil,
+    setStatus: setKitchenStatus,
+    pauseFor,
+  } = useKitchenStatus();
   const { autoAccept, setAutoAccept } = useAutoAccept();
+  const { rules, setRules } = useAutoAcceptRules();
   const { session, hydrated: authHydrated } = usePartnerAuth();
+  // The screen's clock, for anything shown against the time of day.
+  const [now, setNow] = useState(() => Date.now());
 
   const [onboardingOpen, setOnboardingOpen] = useState(true);
   const [onboardingDone, setOnboardingDone] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
-  // One second-hand for the whole screen: prep countdowns tick down, and any
-  // new order eligible for auto-accept counts itself in.
+  // One second-hand for the whole screen: countdowns tick (accept-by, prep,
+  // courier arrival), and new orders auto-accept within the owner's rules.
   useEffect(() => {
     const timer = setInterval(() => {
-      setOrders((current) =>
-        current.map((order) => {
+      const hour = new Date().getHours();
+      setNow(Date.now());
+      setOrders((current) => {
+        // Counted as orders are taken, so two in one tick can't both slip
+        // under the limit.
+        let cooking = current.filter(inKitchen).length;
+
+        return current.map((order) => {
           let next = order;
 
           if (next.prepSeconds != null && next.prepSeconds > 0) {
             next = { ...next, prepSeconds: next.prepSeconds - 1 };
           }
-
-          if (
-            next.status === "new" &&
-            autoAccept &&
-            allItemsAvailable(next, menu)
-          ) {
-            const remaining =
-              next.autoAcceptIn == null
-                ? AUTO_ACCEPT_DELAY
-                : next.autoAcceptIn - 1;
-
-            return remaining <= 0
-              ? {
-                  ...next,
-                  status: "preparing",
-                  prepSeconds: PREP_WINDOW,
-                  courier: "unassigned",
-                  autoAcceptIn: undefined,
-                }
-              : { ...next, autoAcceptIn: remaining };
+          // Below zero on purpose: overdue shows as how long overdue.
+          if (next.status === "new" && next.acceptSeconds != null) {
+            next = { ...next, acceptSeconds: next.acceptSeconds - 1 };
+          }
+          if (next.courier === "enroute" && next.courierEtaSeconds != null) {
+            const eta = next.courierEtaSeconds - 1;
+            next =
+              eta <= 0
+                ? { ...next, courier: "arrived", courierEtaSeconds: undefined }
+                : { ...next, courierEtaSeconds: eta };
           }
 
-          // Auto-accept was switched off (or an item sold out) mid-countdown.
-          return next.autoAcceptIn != null
-            ? { ...next, autoAcceptIn: undefined }
-            : next;
-        }),
-      );
-    }, 1000);
+          const eligible =
+            next.status === "new" &&
+            autoAccept &&
+            allItemsAvailable(next, menu) &&
+            holdReason(cooking, rules, hour) === null;
 
-    return () => clearInterval(timer);
-  }, [autoAccept, menu]);
+          if (eligible) {
+            const remaining =
+              next.autoAcceptIn == null ? AUTO_ACCEPT_DELAY : next.autoAcceptIn - 1;
+            if (remaining > 0) return { ...next, autoAcceptIn: remaining };
 
-  const accept = useCallback((id: string) => {
-    setOrders((current) =>
-      current.map((order) =>
-        order.id === id
-          ? {
-              ...order,
+            cooking += 1;
+            return {
+              ...next,
               status: "preparing",
               prepSeconds: PREP_WINDOW,
               courier: "unassigned",
-            }
-          : order,
-      ),
-    );
-  }, []);
+              autoAcceptIn: undefined,
+              acceptSeconds: undefined,
+            };
+          }
 
-  const reject = useCallback((id: string) => {
-    setOrders((current) =>
-      current.map((order) =>
-        order.id === id
-          ? { ...order, status: "cancelled", time: "just now" }
-          : order,
-      ),
-    );
-  }, []);
+          // Auto-accept was switched off, an item sold out, or a guardrail
+          // kicked in mid-countdown.
+          return next.autoAcceptIn != null ? { ...next, autoAcceptIn: undefined } : next;
+        });
+      });
+    }, 1000);
 
-  // Quick 86 is a shortcut into the menu, not a second copy of it. Deriving it
-  // means the panel and the menu can never disagree about what's in stock.
-  const quick86 = menu.filter((item) => QUICK_86_IDS.includes(item.id));
+    return () => clearInterval(timer);
+  }, [autoAccept, menu, rules]);
+
+  // A timed pause reopens the kitchen on its own.
+  useEffect(() => {
+    if (pausedUntil == null) return;
+    const timer = setTimeout(
+      () => setKitchenStatus("open"),
+      Math.max(0, pausedUntil - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [pausedUntil, setKitchenStatus]);
+
+  const update = useCallback(
+    (id: string, patch: Partial<PartnerOrder>) =>
+      setOrders((current) =>
+        current.map((order) => (order.id === id ? { ...order, ...patch } : order)),
+      ),
+    [],
+  );
+
+  const accept = useCallback(
+    (id: string) =>
+      update(id, {
+        status: "preparing",
+        prepSeconds: PREP_WINDOW,
+        courier: "unassigned",
+        acceptSeconds: undefined,
+      }),
+    [update],
+  );
+  const reject = useCallback(
+    (id: string, reason: RejectReason) =>
+      update(id, {
+        status: "cancelled",
+        time: "just now",
+        rejectReason: reason,
+        acceptSeconds: undefined,
+        courier: "none",
+      }),
+    [update],
+  );
+  const markReady = useCallback(
+    (id: string) => update(id, { status: "ready", prepSeconds: undefined }),
+    [update],
+  );
+  const handOver = useCallback(
+    (id: string) => update(id, { status: "picked-up", time: "just now" }),
+    [update],
+  );
+
+  const pending = orders.filter((order) => order.status === "new").length;
+  const hold = holdReason(
+    orders.filter(inKitchen).length,
+    rules,
+    new Date(now).getHours(),
+  );
 
   const stepsLeft = 4;
 
@@ -130,7 +204,7 @@ export function PartnerDashboard({ listing }: PartnerDashboardProps) {
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
-      <PartnerSidebar view={view} onSelect={setView} />
+      <PartnerSidebar view={view} onSelect={setView} badges={{ orders: pending }} />
 
       <main className="min-w-0 flex-1 px-6 py-6 pb-10 lg:px-10">
         {!onboardingDone && !bannerDismissed && (
@@ -163,14 +237,22 @@ export function PartnerDashboard({ listing }: PartnerDashboardProps) {
           <DashboardView
             orders={orders}
             menu={menu}
+            now={now}
             kitchenStatus={kitchenStatus}
+            pausedUntil={pausedUntil}
             onKitchenStatusChange={setKitchenStatus}
+            onPause={pauseFor}
             autoAccept={autoAccept}
             onAutoAcceptChange={setAutoAccept}
-            quick86={quick86}
+            autoAcceptRules={rules}
+            onAutoAcceptRulesChange={setRules}
+            autoAcceptHold={hold}
             onAvailabilityChange={setItemAvailable}
             onAccept={accept}
             onReject={reject}
+            onMarkReady={markReady}
+            onHandOver={handOver}
+            onOpenEarnings={() => setView("earnings")}
           />
         )}
         {view === "orders" && <OrdersView orders={orders} />}
