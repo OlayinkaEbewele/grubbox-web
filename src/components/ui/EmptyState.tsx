@@ -140,7 +140,7 @@ export function EmptyState({
       )}
     >
       {illustration ? (
-        <Illustration name={illustration} decorative className="mb-6 w-full max-w-56" />
+        <Illustration name={illustration} decorative className="mb-4 w-full max-w-80" />
       ) : (
         <span className="bg-surface-3 text-primary mb-5 flex size-18 items-center justify-center rounded-full">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">

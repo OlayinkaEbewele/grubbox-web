@@ -79,7 +79,7 @@ export function HelpCentre() {
   return (
     <>
       <section className="shell max-w-page pt-8 text-center">
-        <Illustration name="messenger" decorative className="mx-auto mb-5 w-full max-w-44" />
+        <Illustration name="messenger" decorative className="mx-auto mb-4 w-full max-w-72" />
         <h1 className="font-display mb-3 text-[clamp(2rem,5vw,2.75rem)]">
           How can we help?
         </h1>

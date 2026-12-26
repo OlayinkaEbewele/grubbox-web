@@ -118,7 +118,7 @@ export default function RiderLandingPage() {
           name="delivery"
           priority
           decorative
-          className="mx-auto w-full max-w-[420px]"
+          className="mx-auto w-full max-w-[600px]"
         />
       </section>
 
