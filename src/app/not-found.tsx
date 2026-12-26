@@ -13,7 +13,7 @@ export default function NotFound() {
       <SiteHeader />
 
       <main className="mx-auto flex w-full max-w-focus flex-1 flex-col items-center justify-center px-6 pt-page-top pb-page-bottom text-center">
-        <Illustration name="lostInSpace" priority className="mb-6 w-full max-w-72" />
+        <Illustration name="lostInSpace" priority className="mb-4 w-full max-w-[440px]" />
 
         <h1 className="font-display mb-3 text-[clamp(1.75rem,5vw,2.125rem)]">
           This page wandered off the delivery route

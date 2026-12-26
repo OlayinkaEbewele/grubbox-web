@@ -2,9 +2,9 @@ import Image from "next/image";
 import { cn } from "@/lib/cn";
 
 /**
- * Storyset illustrations (Cuate style), recoloured to the brand lilac.
- * The animated ones carry their own CSS keyframes, which stop under
- * prefers-reduced-motion.
+ * Storyset illustrations (Cuate style), recoloured to the brand lilac and
+ * adapted for the dark page (see `Illustration`). The animated ones carry
+ * their own CSS keyframes, which stop under prefers-reduced-motion.
  */
 export const ILLUSTRATIONS = {
   femaleChef: { src: "/illustrations/female-chef.svg", alt: "A chef lifting the lid off a pot in her kitchen" },
@@ -50,10 +50,9 @@ interface IllustrationProps {
 }
 
 /**
- * The art on an off-white card. The near-black outlines in Storyset's
- * Cuate style vanish on the dark canvas, so the art always sits on light.
- * The card is the site's own text colour (#f5f3f7), so it reads as part of
- * the palette rather than a pasted-in white box.
+ * The art, straight on the page. The files are adapted for the dark
+ * canvas: Storyset's near-black ink is lifted to a muted violet-grey and
+ * the scenery layers are faded back, so no light card is needed behind them.
  */
 export function Illustration({
   name,
@@ -65,20 +64,18 @@ export function Illustration({
   const art = ILLUSTRATIONS[name];
 
   return (
-    <figure className={cn("flex flex-col items-center gap-2", className)}>
-      <div className="bg-fg w-full overflow-hidden rounded-[24px] p-[4%]">
-        {/* unoptimized: Next's image pipeline would strip the SVG's own CSS
-            keyframes. Served as authored. */}
-        <Image
-          src={art.src}
-          alt={decorative ? "" : art.alt}
-          width={500}
-          height={500}
-          unoptimized
-          priority={priority}
-          className="h-auto w-full"
-        />
-      </div>
+    <figure className={cn("flex flex-col items-center gap-1", className)}>
+      {/* unoptimized: Next's image pipeline would strip the SVG's own CSS
+          keyframes. Served as authored. */}
+      <Image
+        src={art.src}
+        alt={decorative ? "" : art.alt}
+        width={500}
+        height={500}
+        unoptimized
+        priority={priority}
+        className="h-auto w-full"
+      />
       {credit && (
         <figcaption>
           <StorysetCredit />

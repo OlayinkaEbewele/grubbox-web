@@ -9,8 +9,8 @@ interface IllustrationPanelProps {
 }
 
 /**
- * The art side of a split-screen page: the illustration on its light card,
- * floating in a dark panel with a soft lilac glow, and a line of copy.
+ * The art side of a split-screen page: the illustration straight on the
+ * page over a faint lilac glow, and a line of copy.
  */
 export function IllustrationPanel({
   illustration,
@@ -21,8 +21,9 @@ export function IllustrationPanel({
   return (
     <aside
       className={cn(
-        "border-hairline relative flex flex-col items-center justify-center overflow-hidden rounded-[28px] border-2 px-10 py-12",
-        "bg-[radial-gradient(120%_80%_at_50%_35%,rgba(201,163,255,0.14),transparent_70%),var(--color-surface-alt)]",
+        "relative flex flex-col items-center justify-center px-4 py-10",
+        // No fill or frame: the art sits on the page itself, over a faint glow.
+        "bg-[radial-gradient(60%_45%_at_50%_40%,rgba(201,163,255,0.10),transparent_70%)]",
         className,
       )}
     >
@@ -31,10 +32,10 @@ export function IllustrationPanel({
         priority
         decorative
         credit={false}
-        className="w-full max-w-[400px]"
+        className="w-full max-w-[560px]"
       />
 
-      <div className="mt-8 max-w-[400px] text-center">
+      <div className="mt-4 max-w-[420px] text-center">
         <p className="font-display text-fg mb-2 text-[22px] leading-snug">{title}</p>
         <p className="text-fg-muted text-[14px] leading-relaxed">{body}</p>
       </div>
