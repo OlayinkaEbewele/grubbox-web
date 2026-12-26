@@ -90,6 +90,7 @@ export function OrderList({ covers }: OrderListProps) {
     return (
       <EmptyState
         variant="orders"
+        illustration="empty"
         title="No orders yet"
         description="Your past orders will show up here once you place one."
         action={<ButtonLink href="/browse">Start an order</ButtonLink>}

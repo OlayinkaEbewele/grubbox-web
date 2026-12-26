@@ -6,6 +6,7 @@ import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { AppStoreButtons } from "@/components/marketing/AppStoreButtons";
 import { APPS_AVAILABLE } from "@/lib/links";
 import { RiderAppScreens } from "@/components/rider/RiderAppScreens";
+import { Illustration } from "@/components/ui/Illustration";
 import {
   AlertIcon,
   BoxIcon,
@@ -90,28 +91,35 @@ export default function RiderLandingPage() {
       </div>
 
       {/* Hero --------------------------------------------------------------- */}
-      <section className="shell max-w-page pt-8 pb-section">
-        <div className="mx-auto max-w-[720px] text-center">
+      <section className="shell max-w-page grid items-center gap-10 pt-8 pb-section lg:grid-cols-[1.1fr_1fr]">
+        <div className="text-center lg:text-left">
           <p className="text-primary mb-5 inline-flex items-center gap-2 rounded-full bg-[rgba(201,163,255,0.15)] px-4 py-2 text-[13px] font-extrabold">
             For riders
           </p>
           <h1 className="font-display mb-5 text-[clamp(2.25rem,5vw,3.25rem)] leading-[1.1]">
             Ride on your own schedule
           </h1>
-          <p className="text-fg-subtle mx-auto mb-8 max-w-[520px] text-[17px] leading-relaxed">
+          <p className="text-fg-subtle mx-auto mb-8 max-w-[520px] text-[17px] leading-relaxed lg:mx-0">
             Deliver for Grub Box across Lagos &amp; Abuja, pick your own hours, and
             get paid every week. Everything happens in the Grub Box Rider app —{" "}
             {APPS_AVAILABLE
               ? "download it to sign up."
               : "sign-ups open there as soon as it launches."}
           </p>
-          <AppStoreButtons className="justify-center" />
+          <AppStoreButtons className="justify-center lg:justify-start" />
           <p className="text-fg-subtle mt-4 text-[13px]">
             {APPS_AVAILABLE
               ? "Free on iOS and Android · Sign up takes about 5 minutes"
               : "Coming to iOS and Android · Sign up will take about 5 minutes"}
           </p>
         </div>
+
+        <Illustration
+          name="delivery"
+          priority
+          decorative
+          className="mx-auto w-full max-w-[420px]"
+        />
       </section>
 
       {/* Splash screens ----------------------------------------------------- */}

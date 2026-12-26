@@ -9,6 +9,7 @@ import {
 } from "@/lib/data/help";
 import { pluralize } from "@/lib/format";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Illustration } from "@/components/ui/Illustration";
 import { cn } from "@/lib/cn";
 
 /** One icon per category, matching the design's line-art set. */
@@ -78,6 +79,7 @@ export function HelpCentre() {
   return (
     <>
       <section className="shell max-w-page pt-8 text-center">
+        <Illustration name="messenger" decorative className="mx-auto mb-5 w-full max-w-44" />
         <h1 className="font-display mb-3 text-[clamp(2rem,5vw,2.75rem)]">
           How can we help?
         </h1>

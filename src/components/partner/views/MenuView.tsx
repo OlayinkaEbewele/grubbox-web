@@ -29,6 +29,7 @@ export function MenuView({ menu, onToggle }: MenuViewProps) {
             variant="orders"
             frame="bare"
             as="h3"
+            illustration="closedStore"
             title="Your menu is empty"
             description="Add your first dish and it will show up here, ready to switch on when you are."
             action={

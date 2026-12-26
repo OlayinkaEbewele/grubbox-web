@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { Illustration, type IllustrationName } from "@/components/ui/Illustration";
 
 export type EmptyStateVariant =
   | "cart"
@@ -107,6 +108,12 @@ interface EmptyStateProps {
   /** Heading level, so an empty state nested under a section heading doesn't
    *  skip a level in the outline. */
   as?: "h2" | "h3";
+  /**
+   * A full illustration in place of the line icon, for the empty states
+   * that fill a page (an empty cart, no orders yet). Small, in-panel ones
+   * keep the icon.
+   */
+  illustration?: IllustrationName;
   className?: string;
 }
 
@@ -121,6 +128,7 @@ export function EmptyState({
   action,
   frame = "card",
   as: Heading = "h2",
+  illustration,
   className,
 }: EmptyStateProps) {
   return (
@@ -131,11 +139,15 @@ export function EmptyState({
         className,
       )}
     >
-      <span className="bg-surface-3 text-primary mb-5 flex size-18 items-center justify-center rounded-full">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          {ICONS[variant]}
-        </svg>
-      </span>
+      {illustration ? (
+        <Illustration name={illustration} decorative className="mb-6 w-full max-w-56" />
+      ) : (
+        <span className="bg-surface-3 text-primary mb-5 flex size-18 items-center justify-center rounded-full">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            {ICONS[variant]}
+          </svg>
+        </span>
+      )}
 
       <Heading className="font-display text-fg mb-2 text-xl">{title}</Heading>
       {/* The gap belongs to the action, not the copy — without it, an empty
