@@ -1,6 +1,16 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { API_ENABLED } from "@/lib/api/config";
+import { bff, customerApi } from "@/lib/api/browser";
+import type { ApiCustomer } from "@/lib/api/customer";
 import { createPersistentStore, useHydrated, useStore } from "@/lib/store";
 
 const STORAGE_KEY = "grubbox.session.v1";
@@ -96,28 +106,58 @@ function nameFromEmail(email: string): string {
   return words.join(" ") || "Grub Box member";
 }
 
-export type AuthMode = "login" | "signup";
+/** `reset` is the "choose a new password" step from an emailed link. */
+export type AuthMode = "login" | "signup" | "reset";
 
 interface SignInInput {
+  /** Sign in to an existing account, or create one. */
+  mode: "login" | "signup";
   email: string;
+  /** Required with the API; ignored by the in-browser demo. */
+  password?: string;
   /** Present on sign-up, where the person told us their name directly. */
   name?: string;
   phone?: string;
+}
+
+/** The API's customer as the session the app has always used. */
+function sessionFromCustomer(customer: ApiCustomer): Session {
+  return {
+    accountId: customer.id,
+    name: customer.name,
+    email: customer.email,
+    initial: initialOf(customer.name),
+    phone: customer.phone ?? undefined,
+    joinedAt: customer.joinedAt,
+    avatar: customer.avatar,
+  };
 }
 
 interface AuthContextValue {
   session: Session | null;
   /** False until the persisted session is readable — see `useHydrated`. */
   hydrated: boolean;
-  signIn(input: SignInInput): void;
-  signOut(): void;
-  /** Edits the signed-in person's own details. No-op when signed out. */
-  updateProfile(patch: Partial<Omit<Session, "initial">>): void;
+  /**
+   * Signs in or creates the account. With the API, rejects with an
+   * `ApiError` (wrong password, email taken, field errors) for the form to
+   * show.
+   */
+  signIn(input: SignInInput): Promise<void>;
+  signOut(): Promise<void>;
+  /**
+   * Edits the signed-in person's own details. No-op when signed out. With the
+   * API, rejects with an `ApiError` for the form to show.
+   */
+  updateProfile(patch: Partial<Omit<Session, "initial">>): Promise<void>;
   /** Opens the app-wide sign-in dialog on the given tab. */
   openAuth(mode?: AuthMode): void;
+  /** Opens the dialog on "choose a new password" for an emailed reset link. */
+  openReset(token: string): void;
   closeAuth(): void;
   /** The tab the dialog should show, or null when it's closed. */
   authMode: AuthMode | null;
+  /** The token from a reset link, while the reset step is open. */
+  resetToken: string | null;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -126,43 +166,111 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const session = useStore(sessionStore);
   const hydrated = useHydrated();
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
+  const [resetToken, setResetToken] = useState<string | null>(null);
 
-  const signIn = useCallback(({ email, name, phone }: SignInInput) => {
-    const key = normaliseEmail(email);
-    const existing = Object.values(accountsStore.getSnapshot()).find(
-      (account) => account.email === key,
-    );
-    // A new email is a new, empty account. A known one gets its own details
-    // back; anything typed on sign-up takes precedence.
-    const record: AccountRecord = {
-      id: existing?.id ?? newAccountId(),
-      email: key,
-      name: name?.trim() || existing?.name || nameFromEmail(email),
-      phone: phone?.trim() || existing?.phone,
-      avatar: existing?.avatar ?? null,
-      createdAt: existing?.createdAt ?? new Date().toISOString(),
+  // With the API, the cookie is the truth and the stored session is only a
+  // copy that lets the header render straight away. Check it once per load:
+  // a session that ended elsewhere (signed out on another device, expired)
+  // clears here, and a fresh profile replaces a stale one.
+  useEffect(() => {
+    if (!API_ENABLED) return;
+    let cancelled = false;
+    bff<{ customer: ApiCustomer | null }>("/api/auth/session")
+      .then(({ customer }) => {
+        if (cancelled) return;
+        sessionStore.set(customer ? sessionFromCustomer(customer) : null);
+      })
+      .catch(() => {
+        // Unreachable API: keep what we have rather than signing people out.
+      });
+    return () => {
+      cancelled = true;
     };
-    accountsStore.update((current) => ({ ...current, [record.id]: record }));
-    sessionStore.set({
-      accountId: record.id,
-      name: record.name,
-      email: email.trim(),
-      initial: initialOf(record.name),
-      phone: record.phone,
-      avatar: record.avatar,
-      joinedAt: record.createdAt,
-    });
-    setAuthMode(null);
   }, []);
 
-  const signOut = useCallback(() => {
+  const signIn = useCallback(
+    async ({ mode, email, password, name, phone }: SignInInput) => {
+      if (API_ENABLED) {
+        const { customer } = await bff<{ customer: ApiCustomer }>(
+          mode === "signup" ? "/api/auth/signup" : "/api/auth/login",
+          {
+            method: "POST",
+            body:
+              mode === "signup"
+                ? { name: name?.trim(), email: email.trim(), phone: phone?.trim(), password }
+                : { email: email.trim(), password },
+          },
+        );
+        sessionStore.set(sessionFromCustomer(customer));
+        setAuthMode(null);
+        return;
+      }
+
+      const key = normaliseEmail(email);
+      const existing = Object.values(accountsStore.getSnapshot()).find(
+        (account) => account.email === key,
+      );
+      // A new email is a new, empty account. A known one gets its own details
+      // back; anything typed on sign-up takes precedence.
+      const record: AccountRecord = {
+        id: existing?.id ?? newAccountId(),
+        email: key,
+        name: name?.trim() || existing?.name || nameFromEmail(email),
+        phone: phone?.trim() || existing?.phone,
+        avatar: existing?.avatar ?? null,
+        createdAt: existing?.createdAt ?? new Date().toISOString(),
+      };
+      accountsStore.update((current) => ({ ...current, [record.id]: record }));
+      sessionStore.set({
+        accountId: record.id,
+        name: record.name,
+        email: email.trim(),
+        initial: initialOf(record.name),
+        phone: record.phone,
+        avatar: record.avatar,
+        joinedAt: record.createdAt,
+      });
+      setAuthMode(null);
+    },
+    [],
+  );
+
+  const signOut = useCallback(async () => {
+    // Clear locally first so the screen responds at once, even if the API
+    // is slow to answer.
     sessionStore.set(null);
+    if (API_ENABLED) {
+      await bff("/api/auth/logout", { method: "POST" }).catch(() => {});
+    }
   }, []);
 
   const updateProfile = useCallback(
-    (patch: Partial<Omit<Session, "initial">>) => {
+    async (patch: Partial<Omit<Session, "initial">>) => {
       const current = sessionStore.getSnapshot();
       if (!current) return;
+
+      if (API_ENABLED) {
+        // Only what changed, so an untouched phone or email is never
+        // re-validated or re-verified.
+        const body: Record<string, unknown> = {};
+        if (patch.name !== undefined && patch.name.trim() !== current.name) {
+          body.name = patch.name.trim();
+        }
+        if (patch.phone !== undefined && patch.phone.trim() !== (current.phone ?? "")) {
+          body.phone = patch.phone.trim();
+        }
+        if (patch.avatar !== undefined && patch.avatar !== (current.avatar ?? null)) {
+          body.avatar = patch.avatar;
+        }
+        if (patch.email !== undefined && patch.email.trim() !== current.email) {
+          body.email = patch.email.trim();
+        }
+        if (Object.keys(body).length === 0) return;
+        const customer = await customerApi<ApiCustomer>("/me", { method: "PATCH", body });
+        sessionStore.set(sessionFromCustomer(customer));
+        return;
+      }
+
       // The avatar letter follows the name rather than being edited directly.
       const next = { ...current, ...patch };
       // The id comes from before the edit, so a new email keeps the same data.
@@ -188,7 +296,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthMode(mode);
   }, []);
 
-  const closeAuth = useCallback(() => setAuthMode(null), []);
+  const openReset = useCallback((token: string) => {
+    setResetToken(token);
+    setAuthMode("reset");
+  }, []);
+
+  const closeAuth = useCallback(() => {
+    setAuthMode(null);
+    setResetToken(null);
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -198,8 +314,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signOut,
       updateProfile,
       openAuth,
+      openReset,
       closeAuth,
       authMode,
+      resetToken,
     }),
     [
       session,
@@ -208,8 +326,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signOut,
       updateProfile,
       openAuth,
+      openReset,
       closeAuth,
       authMode,
+      resetToken,
     ],
   );
 

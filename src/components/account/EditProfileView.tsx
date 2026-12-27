@@ -6,6 +6,7 @@ import { AccountScreen, AccountForm } from "@/components/account/AccountScreen";
 import { Avatar } from "@/components/account/Avatar";
 import { Field } from "@/components/ui/Field";
 import { useAuth } from "@/lib/auth";
+import { isApiError, messageOf } from "@/lib/api/errors";
 import { AVATAR_PRESETS } from "@/lib/data/profile";
 import { cn } from "@/lib/cn";
 
@@ -41,6 +42,9 @@ function EditProfileForm() {
   const [email, setEmail] = useState(session?.email ?? "");
   const [phone, setPhone] = useState(session?.phone ?? "");
   const [avatar, setAvatar] = useState<string | null>(session?.avatar ?? null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Preview the initial that would be derived from whatever is typed now,
   // rather than the one saved last time.
@@ -49,10 +53,23 @@ function EditProfileForm() {
   return (
     <AccountForm
       submitLabel="Save changes"
-      onSubmit={(event) => {
+      pending={pending}
+      error={error}
+      onSubmit={async (event) => {
         event.preventDefault();
-        updateProfile({ name, email, phone, avatar });
-        router.push("/profile");
+        if (pending) return;
+        setPending(true);
+        setError(null);
+        setFieldErrors({});
+        try {
+          await updateProfile({ name, email, phone, avatar });
+          router.push("/profile");
+        } catch (failure) {
+          const fields = isApiError(failure) ? failure.fields : {};
+          if (Object.keys(fields).length > 0) setFieldErrors(fields);
+          else setError(messageOf(failure));
+          setPending(false);
+        }
       }}
     >
       {/* Picture ------------------------------------------------------- */}
@@ -123,6 +140,7 @@ function EditProfileForm() {
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
+      <FieldError message={fieldErrors.name} />
       <Field
         label="Email"
         name="email"
@@ -131,6 +149,7 @@ function EditProfileForm() {
         value={email}
         onChange={(event) => setEmail(event.target.value)}
       />
+      <FieldError message={fieldErrors.email} />
       <Field
         label="Phone number"
         name="phone"
@@ -140,6 +159,16 @@ function EditProfileForm() {
         value={phone}
         onChange={(event) => setPhone(event.target.value)}
       />
+      <FieldError message={fieldErrors.phone} />
     </AccountForm>
+  );
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="text-danger -mt-3 text-[12.5px] font-semibold">
+      {message}
+    </p>
   );
 }

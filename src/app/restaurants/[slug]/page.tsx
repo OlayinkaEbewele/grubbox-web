@@ -1,11 +1,9 @@
 import { notFound } from "next/navigation";
 import { RestaurantDetail } from "@/components/restaurant/RestaurantDetail";
 import { restaurantRepository } from "@/lib/data";
-import { restaurants } from "@/lib/data/restaurants";
 
-export function generateStaticParams() {
-  return restaurants.map((restaurant) => ({ slug: restaurant.slug }));
-}
+// No generateStaticParams: restaurants change by the minute (sold out, busy,
+// paused), so every page renders per request with fresh data.
 
 export async function generateMetadata({ params }: PageProps<"/restaurants/[slug]">) {
   const { slug } = await params;

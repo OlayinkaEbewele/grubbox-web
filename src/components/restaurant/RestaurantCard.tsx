@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRightIcon, ClockIcon } from "@/components/icons";
 import type { Restaurant } from "@/lib/types";
+import { formatDeliveryFee, formatRating } from "@/lib/format";
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
@@ -34,7 +35,7 @@ export function RestaurantCard({ restaurant, index = 0 }: RestaurantCardProps) {
           />
 
           <span className="text-canvas absolute top-3.5 right-3.5 rounded-full bg-white/95 px-2.75 py-1.25 text-[12.5px] font-extrabold">
-            ★ {restaurant.rating}
+            {formatRating(restaurant.rating)}
           </span>
 
           {restaurant.promo && (
@@ -69,9 +70,9 @@ export function RestaurantCard({ restaurant, index = 0 }: RestaurantCardProps) {
               {restaurant.deliveryTime}
             </span>
             <span>
-              {restaurant.deliveryFee === 0
-                ? "Free delivery"
-                : `₦${restaurant.deliveryFee} delivery`}
+              {restaurant.deliversToYou === false
+                ? "Pickup only"
+                : formatDeliveryFee(restaurant.deliveryFee)}
             </span>
           </div>
         </div>

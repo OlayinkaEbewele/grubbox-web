@@ -20,6 +20,23 @@ export function formatClock(date: Date): string {
     .replace(/\b(am|pm)\b/i, (meridiem) => meridiem.toUpperCase());
 }
 
+/** "★ 4.7", or "New" for a restaurant without reviews yet. */
+export function formatRating(rating: number | null): string {
+  return rating === null ? "New" : `★ ${rating}`;
+}
+
+/**
+ * Lowest possible delivery fee: ₦500 covers the first 3 km. Shown as "from"
+ * when the customer's location (and so the real fee) isn't known yet.
+ */
+export const DELIVERY_FEE_FROM: Naira = 500;
+
+/** "Free delivery", "₦650 delivery", "Delivery from ₦500". */
+export function formatDeliveryFee(fee: Naira | null): string {
+  if (fee === null) return `Delivery from ${formatNaira(DELIVERY_FEE_FROM)}`;
+  return fee === 0 ? "Free delivery" : `${formatNaira(fee)} delivery`;
+}
+
 export function pluralize(count: number, singular: string, plural?: string) {
   return count === 1 ? singular : (plural ?? `${singular}s`);
 }

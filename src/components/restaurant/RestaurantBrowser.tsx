@@ -31,6 +31,10 @@ function maxMinutes(restaurant: Restaurant) {
 
 function matchesCuisine(restaurant: Restaurant, filter: string) {
   if (filter === "All") return true;
+  if (restaurant.cuisineTags) {
+    const wanted = filter.toLowerCase();
+    return restaurant.cuisineTags.some((tag) => tag.toLowerCase() === wanted);
+  }
   if (filter === "Fast food") return restaurant.cuisineKey === "Fast";
   if (filter === "Shawarma") return restaurant.cuisineKey === "Middle";
   return restaurant.cuisine.toLowerCase().includes(filter.toLowerCase());
@@ -38,6 +42,8 @@ function matchesCuisine(restaurant: Restaurant, filter: string) {
 
 /** Handles kitchens that close after midnight, e.g. 11:00–00:00. */
 function isOpenNow(restaurant: Restaurant, hour: number) {
+  // The API says outright, counting closures, Busy and Pause too.
+  if (restaurant.accepting) return restaurant.accepting.now;
   const { opensAt, closesAt } = restaurant;
   return closesAt > opensAt
     ? hour >= opensAt && hour < closesAt
@@ -65,10 +71,17 @@ export function RestaurantBrowser({ restaurants }: RestaurantBrowserProps) {
       if (filters.openNow && !isOpenNow(restaurant, hour)) return false;
       if (filters.pickup && !restaurant.pickup) return false;
       if (filters.under30 && maxMinutes(restaurant) > 30) return false;
-      if (filters.rating !== "any" && restaurant.rating < Number(filters.rating))
+      if (
+        filters.rating !== "any" &&
+        (restaurant.rating ?? 0) < Number(filters.rating)
+      )
         return false;
+      // An unknown fee (no location yet) can't be shown to meet a fee filter.
       if (filters.deliveryFee === "free" && restaurant.deliveryFee !== 0) return false;
-      if (filters.deliveryFee === "under500" && restaurant.deliveryFee >= 500)
+      if (
+        filters.deliveryFee === "under500" &&
+        (restaurant.deliveryFee === null || restaurant.deliveryFee >= 500)
+      )
         return false;
       // Grub Pass is a delivery-fee subscription, so free-delivery kitchens
       // are the ones it applies to.
@@ -78,11 +91,15 @@ export function RestaurantBrowser({ restaurants }: RestaurantBrowserProps) {
 
     switch (sort) {
       case "Rating":
-        return [...filtered].sort((a, b) => b.rating - a.rating);
+        return [...filtered].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
       case "Delivery time":
         return [...filtered].sort((a, b) => minMinutes(a) - minMinutes(b));
       case "Distance":
-        return [...filtered].sort((a, b) => a.address.localeCompare(b.address));
+        return [...filtered].sort((a, b) =>
+          a.distanceKm != null && b.distanceKm != null
+            ? a.distanceKm - b.distanceKm
+            : a.address.localeCompare(b.address),
+        );
       default:
         return filtered;
     }

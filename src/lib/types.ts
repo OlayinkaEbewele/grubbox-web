@@ -11,6 +11,8 @@ export interface MenuItem {
   price: Naira;
   /** Null when there’s no photo of this dish — see DishPhoto. */
   image: string | null;
+  /** False while the kitchen has it marked sold out. Missing means available. */
+  available?: boolean;
 }
 
 export interface MenuSection {
@@ -20,15 +22,34 @@ export interface MenuSection {
 }
 
 export interface Restaurant {
+  /** The API's id (`rst_…`). Missing on the built-in mock data. */
+  id?: string;
   slug: string;
   name: string;
   cuisine: string;
   /** First word of `cuisine`, used to pick the card's ambient gradient. */
   cuisineKey: string;
-  rating: number;
+  /** Null until the restaurant has reviews: show "New". */
+  rating: number | null;
   reviewCount: string;
+  /** Every cuisine it's tagged with, for the cuisine filter. */
+  cuisineTags?: string[];
   deliveryTime: string;
-  deliveryFee: Naira;
+  /**
+   * Null when it depends on an address we don't know yet: fees are
+   * distance-based, so only a known delivery location gives a figure.
+   */
+  deliveryFee: Naira | null;
+  /** Kilometres from the customer, when their location is known. */
+  distanceKm?: number | null;
+  /** False: outside its delivery radius (pickup only). Null: unknown. */
+  deliversToYou?: boolean | null;
+  /** Whether it takes orders right now, and if not why and until when. */
+  accepting?: {
+    now: boolean;
+    reason: string | null;
+    until: string | null;
+  };
   minimumOrder: Naira;
   openHours: string;
   address: string;

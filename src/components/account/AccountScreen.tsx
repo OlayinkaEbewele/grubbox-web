@@ -82,6 +82,8 @@ export function AccountForm({
   onSubmit,
   submitLabel,
   saved,
+  pending,
+  error,
   children,
   destructive,
 }: {
@@ -89,6 +91,10 @@ export function AccountForm({
   submitLabel: string;
   /** Shows the confirmation line after a successful save. */
   saved?: boolean;
+  /** Disables the button while a save is in flight. */
+  pending?: boolean;
+  /** A message from a failed save. */
+  error?: string | null;
   children: ReactNode;
   /** Optional delete action, rendered away from the primary button. */
   destructive?: ReactNode;
@@ -102,8 +108,8 @@ export function AccountForm({
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" size="lg" className="min-w-40 flex-1">
-          {submitLabel}
+        <Button type="submit" size="lg" className="min-w-40 flex-1" disabled={pending}>
+          {pending ? "Saving…" : submitLabel}
         </Button>
         <Button
           type="button"
@@ -126,6 +132,12 @@ export function AccountForm({
       >
         {saved ? "Saved" : ""}
       </p>
+
+      {error && (
+        <p role="alert" className="text-danger mt-4 text-center text-[13px] font-semibold">
+          {error}
+        </p>
+      )}
 
       {destructive && (
         <div className="border-hairline mt-8 border-t pt-6">{destructive}</div>
