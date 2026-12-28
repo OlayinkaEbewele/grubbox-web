@@ -82,5 +82,20 @@ export function AuthDialog() {
 
 /** Keeps the dialog mounted for the whole app. Rendered by the root layout. */
 export function AuthDialogHost() {
+  const { openReset } = useAuth();
+
+  // An emailed reset link lands on a page as `?reset_token=…` (see
+  // app/reset-password) and opens the dialog on its last step. The token is
+  // taken out of the address straight away so it isn't left in history or
+  // passed on in the Referer header.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const token = url.searchParams.get("reset_token");
+    if (!token) return;
+    url.searchParams.delete("reset_token");
+    window.history.replaceState(window.history.state, "", url);
+    openReset(token);
+  }, [openReset]);
+
   return <AuthDialog />;
 }

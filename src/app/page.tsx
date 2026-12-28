@@ -10,6 +10,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { ClockIcon, ScooterIcon, StorefrontIcon } from "@/components/icons";
 import { restaurantRepository } from "@/lib/data";
+import { formatRating } from "@/lib/format";
 
 const HERO_IMAGE =
   "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1800&q=80&auto=format&fit=crop";
@@ -88,7 +89,7 @@ export default async function LandingPage() {
                   className="object-cover"
                 />
                 <span className="text-canvas absolute top-3 right-3 rounded-full bg-white/95 px-2.5 py-1.5 text-xs font-extrabold">
-                  ★ {restaurant.rating}
+                  {formatRating(restaurant.rating)}
                 </span>
               </div>
               <div className="px-4.5 pt-4 pb-5">

@@ -24,7 +24,7 @@ import { accountIdOf, useAuth } from "@/lib/auth";
 import { useMinimumOrder } from "@/lib/restaurant-settings";
 import { createOrder, type DeliveryAddress } from "@/lib/orders";
 import { calculateTotals, discountFor } from "@/lib/pricing";
-import { formatNaira } from "@/lib/format";
+import { DELIVERY_FEE_FROM, formatNaira } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import type { Fulfillment, Restaurant } from "@/lib/types";
 
@@ -81,7 +81,9 @@ export function CheckoutFlow({ restaurants }: CheckoutFlowProps) {
     subtotal,
     coupon,
     fulfillment,
-    deliveryFee: restaurant?.deliveryFee ?? 0,
+    // Until checkout asks the API for a quote, an unknown distance-based
+    // fee is shown at its lowest rather than as free.
+    deliveryFee: restaurant?.deliveryFee ?? DELIVERY_FEE_FROM,
     tipPercent,
   });
 

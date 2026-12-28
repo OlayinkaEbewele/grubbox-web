@@ -11,7 +11,7 @@ import { ClockIcon, HeartIcon } from "@/components/icons";
 import { useCart } from "@/lib/cart";
 import { useFavourites } from "@/lib/favourites";
 import { useMinimumOrder } from "@/lib/restaurant-settings";
-import { formatNaira } from "@/lib/format";
+import { DELIVERY_FEE_FROM, formatNaira } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import type { Restaurant } from "@/lib/types";
 
@@ -125,7 +125,9 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
                 </span>
               )}
               <span className="text-canvas rounded-full bg-white/95 px-3 py-1.25 text-[12.5px] font-extrabold">
-                ★ {restaurant.rating} ({restaurant.reviewCount})
+                {restaurant.rating === null
+                  ? "New"
+                  : `★ ${restaurant.rating} (${restaurant.reviewCount})`}
               </span>
             </div>
 
@@ -152,9 +154,13 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
             {
               label: "Delivery fee",
               value:
-                restaurant.deliveryFee === 0
-                  ? "Free"
-                  : formatNaira(restaurant.deliveryFee),
+                restaurant.deliversToYou === false
+                  ? "Pickup only"
+                  : restaurant.deliveryFee === null
+                    ? `From ${formatNaira(DELIVERY_FEE_FROM)}`
+                    : restaurant.deliveryFee === 0
+                      ? "Free"
+                      : formatNaira(restaurant.deliveryFee),
             },
             { label: "Delivery time", value: restaurant.deliveryTime },
             {

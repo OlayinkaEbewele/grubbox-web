@@ -1,5 +1,7 @@
 import type { Coupon, MenuItem, Restaurant } from "@/lib/types";
+import { apiBaseUrl } from "@/lib/api/config";
 import { restaurants } from "./restaurants";
+import { apiRepository } from "./api-repository";
 
 /** A dish match, carrying the restaurant it belongs to so it can be linked. */
 export interface DishHit {
@@ -87,7 +89,10 @@ const mockRepository: RestaurantRepository = {
   },
 };
 
-export const restaurantRepository: RestaurantRepository = mockRepository;
+/** The real API when GRUBBOX_API_URL is set, the built-in data otherwise. */
+export const restaurantRepository: RestaurantRepository = apiBaseUrl()
+  ? apiRepository
+  : mockRepository;
 
 export const CUISINE_FILTERS = [
   "All",
